@@ -52,6 +52,6 @@ Questo documento descrive la suddivisione dei compiti e la roadmap operativa per
 
 
 
-gemini-1.5 flash
-llama-3.1 70B o 8B via groq
-mistral-small-latest
+gemini-1.5 flash -> coordinator agent
+meta-llama/llama-4-scout-17b-16e-instruct via groq -> scout agent
+mistral-small-latest -> rag agent
