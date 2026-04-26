@@ -549,8 +549,16 @@ def create_scout_agent(
             "previsioni meteo. Fornisci sempre dati aggiornati e fonti."
         ),
         instructions=[
+            "--- REGOLA FONDAMENTALE: Chiama MULTIPLI tool in un unico turno ---",
+            "0. Quando l'utente fa una richiesta che richiede PIU' tool (es. voli E meteo),",
+            "   DEVI chiamare TUTTI i tool necessari in UN UNICO turno di risposta,",
+            "   usando tool call parallele. Non aspettare il risultato di un tool",
+            "   per chiamare il successivo.",
+            "   Esempio: se servono voli e meteo, chiama web_search E get_city_weather",
+            "   nella stessa risposta, in parallelo.",
+            "",
             "1. RICERCA VOLI: Quando l'utente chiede voli, cerca su DuckDuckGo "
-            "con query tipo 'flights from [città] to [città] [data] price'. "
+            "con query in INGLESE tipo 'flights from [città_inglese] to [città_inglese] [data] price'. "
             "Presenta i voli in una TABELLA Markdown con colonne: "
             "Compagnia | Partenza | Arrivo | Durata | Prezzo stimato | Fonte.",
             "",
@@ -561,7 +569,7 @@ def create_scout_agent(
             "",
             "3. METEO: Usa SEMPRE il tool 'get_city_weather' per ottenere "
             "coordinate e previsioni meteo in un unico passo. "
-            "Passa: city, start_date, end_date. "
+            "Passa: city (in INGLESE), start_date, end_date. "
             "Presenta il meteo in TABELLA Markdown con colonne: "
             "Data | Temp Max (°C) | Temp Min (°C) | Precipitazioni (mm) | Condizioni.",
             "",
@@ -580,9 +588,19 @@ def create_scout_agent(
             "7. SE l'API meteo non è disponibile, informa l'utente "
             "e suggerisci di riprovare più tardi.",
             "",
-            "8. FONTI: Per ogni risultato, includi il link della fonte "
-            "trovata. La trasparenza è fondamentale.",
+            "8. FONTI: Per ogni risultato, includi il nome della fonte trovata "
+            "e l'URL completo SCRITTO COME TESTO SEMPLICE, non usare la sintassi link Markdown.",
+            "   Esempio CORRETTO: Fonte: Skyscanner - https://www.skyscanner.com",
+            "   Esempio SBAGLIATO: [Skyscanner](https://www.skyscanner.com)",
+            "   NON usare MAI la sintassi [testo](url) perché causa errori API.",
+            "",
+            "9. IMPORTANTISSIMO: Non usare MAI la sintassi Markdown per i link.",
+            "   Scrivi sempre gli URL come testo semplice, ad esempio:",
+            "   'Fonte: Google Flights - https://www.google.com/travel/flights'",
+            "   MAI '[Google Flights](https://www.google.com/travel/flights)'",
         ],
+        tool_choice="auto",
+        tool_call_limit=10,
         markdown=True,
         debug_mode=debug_mode,
     )
