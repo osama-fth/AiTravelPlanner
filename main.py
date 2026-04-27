@@ -1,7 +1,7 @@
 import streamlit as st
 import auth 
 
-st.set_page_config(page_title="MySecureApp", page_icon="🔐")
+st.set_page_config(page_title="AITravelPanner")
 
 if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
@@ -12,8 +12,8 @@ if not st.session_state.logged_in:
 
     with tab_login:
         st.header("Login")
-        email_log = st.text_input("Email", key="log_email")
-        pass_log = st.text_input("Password", type="password", key="log_pass")
+        email_log = st.text_input("Email", key="log_email", icon=":material/email:",  placeholder="mario.rossi@example.com")
+        pass_log = st.text_input("Password", type="password", key="log_pass", icon=":material/lock:", placeholder="Inserisci la tua password")
         
         if st.button("Entra"):
             successo, risultato = auth.login_utente(email_log, pass_log)
@@ -26,11 +26,11 @@ if not st.session_state.logged_in:
 
     with tab_reg:
         st.header("Crea Account")
-        n = st.text_input("Nome")
-        c = st.text_input("Cognome")
-        e = st.text_input("Email")
-        p = st.text_input("Password", type="password")
-        p_conf = st.text_input("Conferma Password", type="password")
+        n = st.text_input("Nome", key="reg_nome", icon=":material/person:", placeholder="Mario")
+        c = st.text_input("Cognome", key="reg_cognome", icon=":material/person:", placeholder="Rossi")
+        e = st.text_input("Email", key="reg_email", icon=":material/email:", placeholder="mario.rossi@example.com")
+        p = st.text_input("Password", type="password", key="reg_password", icon=":material/lock:", placeholder="Inserisci la tua password")
+        p_conf = st.text_input("Conferma Password", type="password", key="reg_password_conf", icon=":material/lock:", placeholder="Conferma la tua password")
         
         if st.button("Registrati"):
             if p != p_conf:
@@ -43,10 +43,10 @@ if not st.session_state.logged_in:
 
 # ---------------------------------------------------------------- #
 else:
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
-    if "chat_history" not in st.session_state:
-        st.session_state.chat_history = ["Chat 1: Meteo", "Chat 2: Ricetta Pasta", "Chat 3: Debug Python"]
+    if "conversazione" not in st.session_state:
+        st.session_state.conversazione = []
+    if "cronologia" not in st.session_state:
+        st.session_state.cronologia = ["Chat 1: Meteo", "Chat 2: Ricetta Pasta", "Chat 3: Debug Python"]
 
     # ----------------------------- SIDEBAR ----------------------------- #
 
@@ -66,7 +66,7 @@ else:
             st.rerun()
         
         st.write("### Cronologia")
-        for chat_title in st.session_state.chat_history:
+        for chat_title in st.session_state.cronologia:
             if st.button(chat_title, key=chat_title, use_container_width=True):
                 st.toast(f"Caricando {chat_title}...")
 
@@ -74,7 +74,7 @@ else:
     # ----------------------------- MAIN AREA ----------------------------- #
     st.title("AITravelPanner")
 
-    for message in st.session_state.messages:
+    for message in st.session_state.conversazione:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
@@ -84,10 +84,10 @@ else:
         with st.chat_message("user"):
             st.markdown(prompt)
   
-        st.session_state.messages.append({"role": "user", "content": prompt})
+        st.session_state.conversazione.append({"role": "user", "content": prompt})
   
         response = f"'{prompt}', Ricevuto!"
         with st.chat_message("assistant"):
             st.markdown(response)
 
-        st.session_state.messages.append({"role": "assistant", "content": response})
+        st.session_state.conversazione.append({"role": "assistant", "content": response})
