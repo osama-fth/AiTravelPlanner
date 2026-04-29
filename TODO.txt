@@ -9,3 +9,7 @@
 [ ] Valutare se usare ResponseFormat
 [ ] Tenere tutte le pagine nel main, o fare pagine suddivise in pages/?
 [ ] team in creazione dell'agente
+[ ] Creazione nuova chat
+[ ] logout e poi login deve aprire nuova chat, non l'ultima
+[ ] nome app nella sidebar, al centro mettere tipo "come posso aiutarti oggi?" con magari un logo
+[ ] Usare toast per messaggi di operazioni riuscite, o comunque sistemare messaggi
