@@ -33,7 +33,7 @@ def build_context(messages, max_messages=8) -> str:
 
 def create_coordinator_agent(
     google_api_key: Optional[str] = None,
-    model_id: str = "gemini-2.5-flash-lite",
+    model_id: str = "gemini-3.1-flash-lite-preview",
     debug_mode: bool = False,
 ) -> Agent:
     load_dotenv()
