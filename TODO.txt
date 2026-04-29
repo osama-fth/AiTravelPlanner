@@ -1,0 +1,11 @@
+[ ] mettere reasoning al posto di spinner
+[x] formattare risposta per vederla bene nella chat 
+[ ] togliere "Sto contattando lo scout"
+[ ] quando ricarico la pagina mi riporta al login, si può mantenere la sessione fino al logout/chiusura pagina?
+[ ] mettere le conversazioni nel DB
+[ ] Creare sezione admin per eliminare gli account, o aggiungere documentazione
+[ ] mettere nel env tutti i modelli usati oltre alle key
+[ ] Usare il modo corretto per passare la cronologia della chat
+[ ] Valutare se usare ResponseFormat
+[ ] Tenere tutte le pagine nel main, o fare pagine suddivise in pages/?
+[ ] team in creazione dell'agente
