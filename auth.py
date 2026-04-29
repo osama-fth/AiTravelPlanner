@@ -36,6 +36,7 @@ def creazione_utente(nome, cognome, email, password_hash: str):
 
 
 def login_utente(email, password_in_chiaro):
+    init_db()
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("SELECT email, nome, cognome, password FROM utenti WHERE email = ?", (email,))
@@ -52,6 +53,7 @@ def login_utente(email, password_in_chiaro):
     return False, "Credenziali errate."
 
 def cancellazione_utente(email):
+    init_db()
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("DELETE FROM utenti WHERE email = ?", (email,))
