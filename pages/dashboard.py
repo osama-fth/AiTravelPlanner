@@ -2,7 +2,7 @@ import streamlit as st
 import auth
 import uuid
 import conversations
-from agents.coordinator_agent import create_coordinator_agent, build_context
+from agents.coordinator_agent import create_coordinator_agent
 
 st.set_page_config(page_title="AITravelPlanner")
 

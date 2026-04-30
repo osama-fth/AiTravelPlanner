@@ -2,7 +2,7 @@ import sqlite3
 import os
 import json
 
-from agno.agent import Agent
+from agno.team import Team
 
 DB_CONVERSATIONS_PATH = os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db")
 
@@ -30,8 +30,8 @@ def get_sessioni_utente(user_id: int) -> list[dict]:
     return [{"session_id": r[0], "titolo": r[0], "data": r[1]} for r in rows]
 
 
-def get_chat_history(agent: Agent, session_id: str):
-    chat_history = agent.get_chat_history(session_id=session_id)
+def get_chat_history(team: Team, session_id: str):
+    chat_history = team.get_chat_history(session_id=session_id)
     messages = []
     for msg in chat_history:
         if msg.role in ("user", "assistant"):
