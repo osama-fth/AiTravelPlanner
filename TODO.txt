@@ -18,3 +18,4 @@
 [x] Cancellare conversations.py e initDB, spostando le cose di init in auth, se servono solo li
 [ ] Inserire annullamento operazione (cancel_run())
 [ ] Correggere visualizzazione quando apre chat vecchia
+[ ] Vedere se si può mettere in await per non far scrivere altro mentre l'agente ragiona
