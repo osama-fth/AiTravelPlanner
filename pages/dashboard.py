@@ -19,7 +19,7 @@ if "cronologia" not in st.session_state:
 if "conversazione" not in st.session_state:    
     st.session_state.conversazione = []
 if "session_id_corrente" not in st.session_state:
-    st.session_state.session_id_corrente = str(uuid.uuid4())
+    st.session_state.session_id_corrente = f"user_{USER_ID}_{uuid.uuid4()}"
 if "coordinator_agent" not in st.session_state:
     try:
         st.session_state.coordinator_agent = create_coordinator_agent(
@@ -42,7 +42,7 @@ with st.sidebar:
     with col2:
         if st.button("+"):
             st.session_state.nuova_chat_creata = True
-            st.session_state.session_id_corrente = str(uuid.uuid4())
+            st.session_state.session_id_corrente = f"user_{USER_ID}_{uuid.uuid4()}"
             st.session_state.conversazione = []
             st.session_state.coordinator_agent = create_coordinator_agent(
                 user_id=USER_ID,
@@ -111,6 +111,12 @@ if prompt:
 
     st.session_state.conversazione.append({"role": "assistant", "content": response_text})
     if st.session_state.nuova_chat_creata:
+        # per titolo in metadata
+        conversations.set_titolo_sessione(
+            st.session_state.session_id_corrente,
+            prompt,
+        )
+        # per titolo in metadata
         st.session_state.cronologia = conversations.get_sessioni_utente(USER_ID)
         st.session_state.nuova_chat_creata = False
         st.rerun()

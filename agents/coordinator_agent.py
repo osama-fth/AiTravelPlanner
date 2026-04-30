@@ -51,11 +51,6 @@ def create_coordinator_agent(
             "GROQ_API_KEY non trovata. Occorre creare un file .env con GROQ_API_KEY=..."
         )
 
-    sid = str(session_id)
-    prefix = f"user_{user_id}_"
-    if not sid.startswith(prefix):
-        sid = f"{prefix}{sid}"
-
     scout = create_scout_agent(
         groq_api_key=groq_key,
         debug_mode=debug_mode,
@@ -135,7 +130,7 @@ def create_coordinator_agent(
         members=[scout],
         instructions=instructions,
         db=agno_storage,
-        session_id=sid,
+        session_id=session_id,
         user_id=str(user_id),
         add_history_to_context=True,
         num_history_runs=10,
