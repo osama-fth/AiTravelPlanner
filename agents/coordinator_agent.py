@@ -82,13 +82,18 @@ def create_coordinator_agent(
         )
 
     model = Gemini(id=model_id, api_key=api_key)
+    sid = str(session_id)
+    prefix = f"user_{user_id}_"
+    if not sid.startswith(prefix):
+        sid = f"{prefix}{sid}"
+
 
     coordinator = Agent(
         name="Travel Coordinator",
         model=model,
         tools=[consulta_scout, consulta_guardian],
         db=agno_storage,
-        session_id=f"user_{user_id}_{session_id}",
+        session_id=sid,
         user_id=str(user_id),
         add_history_to_context=True,
         store_history_messages=True,

@@ -103,9 +103,7 @@ if prompt:
                 )
             else:
                 try:
-                    context = build_context(st.session_state.conversazione, max_messages=6)
-                    prompt_full = f"Contesto chat:\n{context}\n\nNuova richiesta: {prompt}"
-                    response = st.session_state.coordinator_agent.run(prompt_full)
+                    response = st.session_state.coordinator_agent.run(prompt)
                     response_text = response.content if hasattr(response, "content") else str(response)
                 except Exception as exc:
                     response_text = f"Errore durante la richiesta: {exc}"
