@@ -9,3 +9,4 @@ groq
 bcrypt
 google-genai
 ddgs
+sqlalchemy

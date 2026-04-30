@@ -1,25 +1,28 @@
 import sqlite3
 import bcrypt
+import os
 
-DB_PATH = "data/database.db"
+DB_USER_PATH = os.getenv("DB_USER_PATH", "data/user.db")
 
 def init_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_USER_PATH)
     cursor = conn.cursor()
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS utenti (
-            email TEXT PRIMARY KEY,
+            id_utente INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT UNIQUE,
             nome TEXT,
             cognome TEXT,
             password TEXT
-        )
+        );
     ''')
     conn.commit()
     conn.close()
 
+
 def creazione_utente(nome, cognome, email, password_hash: str):
     init_db()
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_USER_PATH)
     cursor = conn.cursor()
 
     try:
@@ -37,24 +40,24 @@ def creazione_utente(nome, cognome, email, password_hash: str):
 
 def login_utente(email, password_in_chiaro):
     init_db()
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_USER_PATH)
     cursor = conn.cursor()
-    cursor.execute("SELECT email, nome, cognome, password FROM utenti WHERE email = ?", (email,))
+    cursor.execute("SELECT * FROM utenti WHERE email = ?", (email,))
     user = cursor.fetchone()
     conn.close()
 
     if not user:
         return False, "Credenziali errate."
 
-    password_salvata = user[3]  
+    password_salvata = user[4]  
     if bcrypt.checkpw(password_in_chiaro.encode("utf-8"), password_salvata.encode("utf-8")):
-        return True, {"email": user[0], "nome": user[1], "cognome": user[2]}
+        return True, {"id_utente": user[0], "email": user[1], "nome": user[2], "cognome": user[3]}
 
     return False, "Credenziali errate."
 
 def cancellazione_utente(email):
     init_db()
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_USER_PATH)
     cursor = conn.cursor()
     cursor.execute("DELETE FROM utenti WHERE email = ?", (email,))
     eliminato = conn.total_changes

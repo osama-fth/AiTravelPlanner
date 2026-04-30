@@ -15,6 +15,7 @@ import os
 from typing import Optional
 
 from agno.agent import Agent
+from agno.db.sqlite import SqliteDb
 from agno.models.google import Gemini
 from agno.tools import tool
 from dotenv import load_dotenv
@@ -31,7 +32,14 @@ def build_context(messages, max_messages=8) -> str:
         lines.append(f"{role}: {content}")
     return "\n".join(lines)
 
+agno_storage = SqliteDb(
+    session_table="agent_sessions", 
+    db_file=os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db")      
+)
+
 def create_coordinator_agent(
+    user_id: int,
+    session_id: int,
     google_api_key: Optional[str] = None,
     model_id: str = "gemini-3.1-flash-lite-preview",
     debug_mode: bool = False,
@@ -79,6 +87,12 @@ def create_coordinator_agent(
         name="Travel Coordinator",
         model=model,
         tools=[consulta_scout, consulta_guardian],
+        db=agno_storage,
+        session_id=f"user_{user_id}_{session_id}",
+        user_id=str(user_id),
+        add_history_to_context=True,
+        store_history_messages=True,
+        num_history_runs=10,
         role=(
             "Sei il Coordinator Agent di AiTravelPlanner. "
             "Smisti le richieste tra gli agenti specializzati e sintetizzi "
@@ -95,10 +109,10 @@ def create_coordinator_agent(
             "   chiama 'consulta_guardian' (placeholder).",
             "3. Se manca qualche dettaglio essenziale (date, citta), chiedi chiarimenti.",
             "4. Cerca sempre di recuperare il maggior numero di informazioni,",
-            "   non limitarti a chiamare gli altri agenti senza tutte le informazioni,",
+            "   non limitarti a chiamare gli altri agenti senza tutte le informazioni.",
             "5. Assicurati di avere le informazioni del punto di partenza, destinazione,",
             "   date di viaggio e preferenze dell'utente prima di chiamare gli altri agenti.",
-            "6. Assumi sempre che le date siano nel futuro",
+            "6. Assumi sempre che le date siano nel futuro.",
             "7. Non inventare dati: usa solo i risultati ottenuti dagli agenti.",
         ],
         tool_choice="auto",
