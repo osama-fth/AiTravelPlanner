@@ -36,17 +36,19 @@ if st.session_state.get("coordinator_error"):
 
 # ----------------------------- SIDEBAR ----------------------------- #
 with st.sidebar:
-    st.title(f"Benvenuto, {st.session_state.user_data['nome']}")
-
-    if st.button("Nuova chat"):
-        st.session_state.nuova_chat_creata = True
-        st.session_state.session_id_corrente = str(uuid.uuid4())
-        st.session_state.conversazione = []
-        st.session_state.coordinator_agent = create_coordinator_agent(
-            user_id=USER_ID,
-            session_id=st.session_state.session_id_corrente,
-        )
-        st.rerun()
+    col1, col2 = st.columns([4, 2])
+    with col1:
+        st.title("AITravelPlanner")
+    with col2:
+        if st.button("+"):
+            st.session_state.nuova_chat_creata = True
+            st.session_state.session_id_corrente = str(uuid.uuid4())
+            st.session_state.conversazione = []
+            st.session_state.coordinator_agent = create_coordinator_agent(
+                user_id=USER_ID,
+                session_id=st.session_state.session_id_corrente,
+            )
+            st.rerun()
 
     with st.expander("Impostazioni Account"):
         st.warning("Zona Pericolosa")
@@ -65,6 +67,7 @@ with st.sidebar:
     for chat in st.session_state.cronologia:
         print(f"Chat: {chat['titolo']} - Session ID: {chat['session_id']} - Data: {chat['data']}")
         if st.button(chat["titolo"], key=chat["session_id"], use_container_width=True):
+            st.session_state.nuova_chat_creata = False
             st.session_state.session_id_corrente = chat["session_id"]
             st.session_state.conversazione = conversations.get_chat_history(st.session_state.coordinator_agent, st.session_state.session_id_corrente)
             st.session_state.coordinator_agent = create_coordinator_agent(
@@ -76,7 +79,10 @@ with st.sidebar:
         
 
 # ----------------------------- MAIN ----------------------------- #
-st.title("AITravelPlanner")
+if st.session_state.nuova_chat_creata:
+    st.title("Ciao, pianifichiamo un nuovo viaggio insieme!")
+else:
+    st.title("Metteremo il titolo della chat qui")
 
 for message in st.session_state.conversazione:
     with st.chat_message(message["role"]):
@@ -99,10 +105,6 @@ if prompt:
                 try:
                     context = build_context(st.session_state.conversazione, max_messages=6)
                     prompt_full = f"Contesto chat:\n{context}\n\nNuova richiesta: {prompt}"
-                    if st.session_state.nuova_chat_creata:
-                        st.session_state.cronologia = conversations.get_sessioni_utente(USER_ID)
-                        st.session_state.nuova_chat_creata = False
-                        st.rerun()
                     response = st.session_state.coordinator_agent.run(prompt_full)
                     response_text = response.content if hasattr(response, "content") else str(response)
                 except Exception as exc:
@@ -110,3 +112,7 @@ if prompt:
         st.markdown(response_text)
 
     st.session_state.conversazione.append({"role": "assistant", "content": response_text})
+    if st.session_state.nuova_chat_creata:
+        st.session_state.cronologia = conversations.get_sessioni_utente(USER_ID)
+        st.session_state.nuova_chat_creata = False
+        st.rerun()
