@@ -38,9 +38,9 @@ def get_sessioni_utente(user_id: int) -> list[dict]:
         titolo = session_id
         if metadata_raw:
             try:
-                meta = json.loads(metadata_raw)
+                meta = json.loads(json.loads(metadata_raw))
                 titolo = meta.get("titolo", session_id)
-                print("metadata", meta)
+                # print("metadata", meta)
             except (json.JSONDecodeError, TypeError):
                 pass
         risultati.append({"session_id": session_id, "titolo": titolo, "data": data})
@@ -54,7 +54,7 @@ def set_titolo_sessione(session_id: str, titolo: str) -> None:
     cursor = conn.cursor()
     cursor.execute("SELECT metadata FROM agent_sessions WHERE session_id = ?", (session_id,))
     row = cursor.fetchone()
-    print(f"Metadata esistente per sessione {session_id}: {row[0] if row else 'Nessuno'}")
+    # print(f"Metadata esistente per sessione {session_id}: {row[0] if row else 'Nessuno'}")
     meta = {}
     meta = {}
     if row and row[0]:
@@ -67,10 +67,10 @@ def set_titolo_sessione(session_id: str, titolo: str) -> None:
     meta["titolo"] = titolo[:60]
     cursor.execute(
         "UPDATE agent_sessions SET metadata = ? WHERE session_id = ?",
-        (json.dumps(meta, ensure_ascii=False), session_id),
+        (json.dumps(json.dumps({"titolo": titolo[:60]}, ensure_ascii=False)), session_id),
     )
     cursor.execute("SELECT metadata FROM agent_sessions WHERE session_id = ?", (session_id,))
-    print(f"Metadata esistente per sessione {session_id}: {row[0] if row else 'Nessuno'}")
+    # print(f"Metadata esistente per sessione {session_id}: {row[0] if row else 'Nessuno'}")
     conn.commit()
     conn.close()
 

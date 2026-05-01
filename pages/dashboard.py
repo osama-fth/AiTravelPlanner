@@ -63,12 +63,12 @@ with st.sidebar:
                 st.rerun()
 
     if st.button("Logout"):
-        st.session_state.logged_in = False
+        st.session_state.clear()
         st.rerun()
     
     st.write("### Cronologia")
     for chat in st.session_state.cronologia:
-        print(f"Chat: {chat['titolo']} - Session ID: {chat['session_id']} - Data: {chat['data']}")
+        # print(f"Chat: {chat['titolo']} - Session ID: {chat['session_id']} - Data: {chat['data']}")
         if chat["session_id"] == st.session_state.session_id_corrente:
             st.session_state.titolo = chat["titolo"]
         if st.button(chat["titolo"], key=chat["session_id"], use_container_width=True):
@@ -79,7 +79,7 @@ with st.sidebar:
                 user_id=USER_ID,
                 session_id=chat["session_id"],
             )
-            print(f"Caricata cronologia per sessione {chat['session_id']} con {len(st.session_state.conversazione)} messaggi.")
+            # print(f"Caricata cronologia per sessione {chat['session_id']} con {len(st.session_state.conversazione)} messaggi.")
             st.rerun()
         
 
@@ -114,6 +114,7 @@ if prompt:
     st.session_state.conversazione.append({"role": "assistant", "content": response_text})
     if st.session_state.nuova_chat_creata:
         # per titolo in metadata
+        print("ci sono entratooooo")
         conversations.set_titolo_sessione(
             st.session_state.session_id_corrente,
             prompt,
