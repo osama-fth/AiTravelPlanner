@@ -14,6 +14,8 @@ USER_ID = st.session_state.user_data["id_utente"]
 # Inizializzazione stato
 if "nuova_chat_creata" not in st.session_state:
     st.session_state.nuova_chat_creata = True
+if "titolo" not in st.session_state:
+    st.session_state.titolo = "Ciao, pianifichiamo un nuovo viaggio insieme!"
 if "cronologia" not in st.session_state:
     st.session_state.cronologia = conversations.get_sessioni_utente(USER_ID)
 if "conversazione" not in st.session_state:    
@@ -48,6 +50,7 @@ with st.sidebar:
                 user_id=USER_ID,
                 session_id=st.session_state.session_id_corrente,
             )
+            st.session_state.titolo = "Ciao, pianifichiamo un nuovo viaggio insieme!"
             st.rerun()
 
     with st.expander("Impostazioni Account"):
@@ -66,6 +69,8 @@ with st.sidebar:
     st.write("### Cronologia")
     for chat in st.session_state.cronologia:
         print(f"Chat: {chat['titolo']} - Session ID: {chat['session_id']} - Data: {chat['data']}")
+        if chat["session_id"] == st.session_state.session_id_corrente:
+            st.session_state.titolo = chat["titolo"]
         if st.button(chat["titolo"], key=chat["session_id"], use_container_width=True):
             st.session_state.nuova_chat_creata = False
             st.session_state.session_id_corrente = chat["session_id"]
@@ -79,10 +84,7 @@ with st.sidebar:
         
 
 # ----------------------------- MAIN ----------------------------- #
-if st.session_state.nuova_chat_creata:
-    st.title("Ciao, pianifichiamo un nuovo viaggio insieme!")
-else:
-    st.title("Metteremo il titolo della chat qui")
+st.title(st.session_state.titolo)
 
 for message in st.session_state.conversazione:
     with st.chat_message(message["role"]):
