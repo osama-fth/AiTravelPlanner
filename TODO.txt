@@ -2,20 +2,22 @@
 [x] formattare risposta per vederla bene nella chat 
 [ ] togliere "Sto contattando lo scout"
 [ ] quando ricarico la pagina mi riporta al login, si può mantenere la sessione fino al logout/chiusura pagina?
-[ ] mettere le conversazioni nel DB
+[x] mettere le conversazioni nel DB
 [ ] Creare sezione admin per eliminare gli account, o aggiungere documentazione
 [ ] mettere nel env tutti i modelli usati oltre alle key
-[ ] Usare il modo corretto per passare la cronologia della chat
+[x] Usare il modo corretto per passare la cronologia della chat
 [ ] Valutare se usare ResponseFormat
-[ ] Tenere tutte le pagine nel main, o fare pagine suddivise in pages/?
-[ ] team in creazione dell'agente
-[ ] Creazione nuova chat
-[ ] logout e poi login deve aprire nuova chat, non l'ultima
+[x] Tenere tutte le pagine nel main, o fare pagine suddivise in pages/?
+[x] team in creazione dell'agente
+[x] Creazione nuova chat
+[x] logout e poi login deve aprire nuova chat, non l'ultima
 [ ] nome app nella sidebar, al centro mettere tipo "come posso aiutarti oggi?" con magari un logo
 [ ] Usare toast per messaggi di operazioni riuscite, o comunque sistemare messaggi
 [x] Aggiungere tutte le path nel .env
 [ ] Aggiungere i modelli nel .env
 [x] Cancellare conversations.py e initDB, spostando le cose di init in auth, se servono solo li
 [ ] Inserire annullamento operazione (cancel_run())
-[ ] Correggere visualizzazione quando apre chat vecchia
+[x] Correggere visualizzazione quando apre chat vecchia
 [ ] Vedere se si può mettere in await per non far scrivere altro mentre l'agente ragiona
+[ ] Rimuovere una conversazione
+[ ] Calcolare dimensione della sidebar con js
