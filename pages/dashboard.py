@@ -12,7 +12,6 @@ if not st.session_state.get("logged_in"):
 st.markdown(
     """
     <style>
-        /* Prende esattamente il bg del main di Streamlit */
         .header-fisso {
             position: fixed;
             top: 60px;
@@ -24,11 +23,34 @@ st.markdown(
             border-bottom: 1px solid rgba(128,128,128,0.3);
             display: flex;
             align-items: center;
-
-            /* Opzione 1: vetro smerigliato, funziona sempre */
             background-color: transparent;
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
+        }
+
+        [data-testid="stSidebarUserContent"] {
+            padding: 0px;
+        }
+
+        [data-testid="stSidebar"] button[kind="secondary"] {
+            border: 1px solid transparent;
+            transition: all 0.2s ease-in-out;
+        }      
+
+        [data-testid="stSidebar"] button[kind="secondary"]:hover {
+            background-color: rgba(128,128,128,0.1);
+            border-color: #667eea;
+        }
+
+        [data-testid="stSidebar"] button[kind="primary"] {
+            font-weight: 600;
+            background-color: blue;
+        }
+        
+        div.st-key-cronologia_container {            
+            max-height: 55vh;            
+            overflow-y: auto;
+            padding: 5px;
         }
     </style>
 """,
@@ -63,50 +85,6 @@ if "coordinator_agent" not in st.session_state:
 if st.session_state.get("coordinator_error"):
     st.error(st.session_state.coordinator_error)
 
-# ----------------------------- SIDEBAR ----------------------------- #
-st.markdown(
-    """
-    <style>
-        [data-testid="stSidebarUserContent"] {
-            padding: 0px;
-        }
-
-        [data-testid="stSidebar"] button[kind="secondary"] {
-            border: 1px solid transparent;
-            text-align: left; /* Allinea il testo a sinistra */
-            padding-left: 15px;
-            transition: all 0.2s ease-in-out;
-        }      
-
-        [data-testid="stSidebar"] button[kind="secondary"]:hover {
-            background-color: rgba(128,128,128,0.1);
-            border-color: #667eea;
-            
-        }
-
-        [data-testid="stSidebar"] button[kind="primary"] {
-            border-right: none;
-            border-top: none;
-            border-bottom: none;
-            text-align: left;
-            font-weight: 600;
-        }
-        
-        [data-testid="stSidebar"] .stButton > button > div > p {
-            width: 100%;
-            text-align: left;
-        }
-        
-        div.st-key-cronologia_container {            
-            max-height: 55vh;            
-            overflow-y: auto;
-            padding: 5px;
-        }
-        
-    </style>
-""",
-    unsafe_allow_html=True,
-)
 
 # ----------------------------- SIDEBAR ----------------------------- #
 with st.sidebar:

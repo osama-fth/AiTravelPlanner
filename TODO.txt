@@ -11,7 +11,7 @@
 [x] team in creazione dell'agente
 [x] Creazione nuova chat
 [x] logout e poi login deve aprire nuova chat, non l'ultima
-[ ] nome app nella sidebar, al centro mettere tipo "come posso aiutarti oggi?" con magari un logo
+[x] nome app nella sidebar, al centro mettere tipo "come posso aiutarti oggi?" con magari un logo
 [ ] Usare toast per messaggi di operazioni riuscite, o comunque sistemare messaggi
 [x] Aggiungere tutte le path nel .env
 [ ] Aggiungere i modelli nel .env
