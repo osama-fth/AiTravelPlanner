@@ -137,7 +137,7 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
 def create_scout_agent(
     groq_api_key: Optional[str] = None,
     model_id: str = "meta-llama/llama-4-scout-17b-16e-instruct",
-    debug_mode: bool = False,
+    debug_mode: bool = True,
 ) -> Agent:
     """
     Crea e restituisce lo Scout Agent pronto per essere inserito come Member
@@ -151,7 +151,7 @@ def create_scout_agent(
     web_search = WebSearchTools(
         enable_search=True,
         enable_news=False,
-        fixed_max_results=5,
+        fixed_max_results=10,
     )
 
     jina_reader = JinaReaderTools(
