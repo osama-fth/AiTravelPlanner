@@ -15,7 +15,7 @@ To recreate this project with the same configuration:
 
 ```sh
 # recreate this project
-pnpm dlx sv@0.15.2 create --template minimal --no-types --add prettier eslint --install pnpm frontend
+pnpm dlx sv@0.15.2 create --template minimal --types ts --add prettier eslint --install pnpm frontend
 ```
 
 ## Developing
