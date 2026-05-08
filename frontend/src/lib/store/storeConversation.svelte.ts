@@ -17,10 +17,12 @@ interface ConversationsStore {
     messages: MessageType[];
     loading: boolean;
     nuovaChat: boolean;
+    abortController: AbortController | null;
     fetchSessions(userId: number): Promise<boolean>;
     fetchHistory(userId: number, sessionId: string): Promise<boolean>;
     setTitolo(sessionId: string, titolo: string): Promise<boolean>;
     sendMessage(userId: number, sessionId: string, message: string): Promise<string | null>;
+    cancelRun(userId: number, sessionId: string): Promise<boolean>;
     newChat(userId: number): void;
     selectSession(userId: number, sessionId: string): Promise<boolean>;
     deleteChat(sessionId: string): Promise<boolean>;
@@ -36,6 +38,7 @@ export const storeConversation: ConversationsStore = $state({
     messages: [],
     loading: false,
     nuovaChat: true,
+    abortController: null,
 
     async fetchSessions(userId: number): Promise<boolean> {
         try {
@@ -89,10 +92,12 @@ export const storeConversation: ConversationsStore = $state({
     async sendMessage(userId: number, sessionId: string, message: string): Promise<string | null> {
         try {
             storeConversation.loading = true;
+            storeConversation.abortController = new AbortController();
             const response = await fetch(baseUrl + "/AiTravelPlanner/agent/chat", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ user_id: userId, session_id: sessionId, message })
+                body: JSON.stringify({ user_id: userId, session_id: sessionId, message }),
+                signal: storeConversation.abortController.signal
             });
             if (response.ok) {
                 const data = await response.json();
@@ -100,10 +105,31 @@ export const storeConversation: ConversationsStore = $state({
             }
             return null;
         } catch (error) {
+            if ((error as Error).name === "AbortError") {
+                return null;
+            }
             console.error("sendMessage error:", error);
             return null;
         } finally {
             storeConversation.loading = false;
+            storeConversation.abortController = null;
+        }
+    },
+
+    async cancelRun(userId: number, sessionId: string): Promise<boolean> {
+        try {
+            if (storeConversation.abortController) {
+                storeConversation.abortController.abort();
+            }
+            const response = await fetch(baseUrl + "/AiTravelPlanner/agent/cancel", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ user_id: userId, session_id: sessionId })
+            });
+            return response.ok;
+        } catch (error) {
+            console.error("cancelRun error:", error);
+            return false;
         }
     },
 

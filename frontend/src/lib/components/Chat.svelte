@@ -12,6 +12,7 @@
 
 	let inputValue = $state('');
 	let chatContainer: HTMLDivElement;
+	let cancelRequested = false;
 
 	async function scrollToBottom() {
 		await tick();
@@ -36,6 +37,7 @@
         await scrollToBottom();
 
 		if (response) {
+			cancelRequested = false;
 			// Aggiorna titolo solo al primo messaggio
 			if (storeConversation.nuovaChat) {
 				await storeConversation.setTitolo(sessionId, message);
@@ -44,6 +46,12 @@
 			}
 
 			storeConversation.messages.push({ role: 'assistant', content: response });
+		} else if (cancelRequested) {
+			storeConversation.messages.push({
+				role: 'assistant',
+				content: 'Operazione annullata. Se vuoi, puoi riprovare.'
+			});
+			cancelRequested = false;
 		} else {
 			storeConversation.messages.push({
 				role: 'assistant',
@@ -51,6 +59,14 @@
 			});
 		}
 		await scrollToBottom();
+	}
+
+	async function handleStop() {
+		if (!storeConversation.loading) return;
+		cancelRequested = true;
+		const userId = storeLoggedUser.user.id_utente!;
+		const sessionId = storeConversation.currentSessionId;
+		await storeConversation.cancelRun(userId, sessionId);
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
@@ -119,15 +135,17 @@
 				style="overflow: hidden;"
                 placeholder="Come posso aiutarti?"
 			></textarea>
-			<button
-				onclick={handleSend}
-				disabled={storeConversation.loading || !inputValue.trim()}
-				class="send-btn"
-				aria-label="Invia"
-			>
-				{#if storeConversation.loading}
-					<span class="spinner"></span>
-				{:else}
+			{#if storeConversation.loading}
+				<button onclick={handleStop} class="stop-btn" aria-label="Stop">
+					<span class="stop-icon"></span>
+				</button>
+			{:else}
+				<button
+					onclick={handleSend}
+					disabled={!inputValue.trim()}
+					class="send-btn"
+					aria-label="Invia"
+				>
 					<svg width="18" height="18" viewBox="0 0 24 24" fill="none">
 						<path d="M22 2L11 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
 						<path
@@ -138,8 +156,8 @@
 							stroke-linejoin="round"
 						/>
 					</svg>
-				{/if}
-			</button>
+				</button>
+			{/if}
 		</div>
 		<p class="input-hint">Premi Invio per inviare, Shift+Invio per andare a capo</p>
 	</div>
@@ -360,6 +378,36 @@
 	.send-btn:disabled {
 		opacity: 0.3;
 		cursor: not-allowed;
+	}
+
+	.stop-btn {
+		width: 36px;
+		height: 36px;
+		border-radius: 8px;
+		border: 1px solid #632b25;
+		background: #d26459;
+		color: #0a0a0f;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		transition:
+			opacity 0.2s,
+			transform 0.15s;
+	}
+
+	.stop-btn:hover {
+		opacity: 0.85;
+		transform: scale(1.05);
+	}
+
+	.stop-icon {
+		width: 12px;
+		height: 12px;
+		background: #0a0a0f;
+		border-radius: 2px;
+		display: block;
 	}
 
 	.spinner {

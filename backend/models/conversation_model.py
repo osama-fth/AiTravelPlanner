@@ -16,3 +16,13 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     response: str
+
+
+class CancelRunRequest(BaseModel):
+    user_id: int
+    session_id: str
+
+
+class CancelRunResponse(BaseModel):
+    success: bool
+    message: str

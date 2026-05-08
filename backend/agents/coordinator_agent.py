@@ -24,6 +24,7 @@ from agno.db.sqlite import SqliteDb
 from agno.models.google import Gemini
 from agno.team import Team
 from agno.team.mode import TeamMode
+from agno.guardrails import PromptInjectionGuardrail
 from agno.tools import tool
 from dotenv import load_dotenv
 
@@ -159,7 +160,7 @@ def create_coordinator_agent(
             f"Oggi è il {oggi}. Tutte le date di viaggio devono essere future."
         ),
         (
-            "[OBJECTIVE — HUMAN-IN-THE-LOOP v7.0] "
+            "[OBJECTIVE] "
             "Il tuo obiettivo principale è guidare l'utente nella pianificazione del viaggio "
             "perfetto. DEVI SEMPRE CHIEDERE CONFERMA TESTUALE prima di ogni azione significativa.\n\n"
             "FLUSSO OPERATIVO OBBLIGATORIO:\n"
@@ -192,7 +193,13 @@ def create_coordinator_agent(
             "  4. Solo dopo conferma finale, chiedi se inviare l'email"
         ),
         (
-            "[OBJECTIVE — REGOLE EMAIL v7.1]\n"
+            "[SCOPE — LIMITI DI DOMINIO]\n"
+            "- Rispondi SOLO a richieste legate ai viaggi (itinerari, voli, hotel, meteo, attivita', budget, documenti).\n"
+            "- Se la richiesta NON e' legata ai viaggi, RIFIUTA con una frase breve e chiara e reindirizza l'utente al tema viaggi.\n"
+            "- Non fornire ricette, consigli medici, supporto tecnico, o contenuti non pertinenti al travel planning."
+        ),
+        (
+            "[OBJECTIVE — REGOLE EMAIL]\n"
             "- Hai a disposizione lo strumento 'invia_email' per inviare email "
             "tramite SMTP Gmail con App Password.\n"
             "- Puoi inviare email dettagliate e ben formattate contenenti il piano di viaggio completo.\n"
@@ -255,6 +262,7 @@ def create_coordinator_agent(
         markdown=True,
         show_members_responses=True,
         debug_mode=debug_mode,
+        pre_hooks=[PromptInjectionGuardrail()],
     )
 
     logger.info(
@@ -264,5 +272,3 @@ def create_coordinator_agent(
     )
     return travel_team
 
-
- 
