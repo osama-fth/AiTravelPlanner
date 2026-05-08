@@ -30,10 +30,10 @@
 		// Aggiunge messaggio utente subito
 		storeConversation.messages.push({ role: 'user', content: message });
 		inputValue = '';
-		await scrollToBottom();
 
 		// Invia al backend
 		const response = await storeConversation.sendMessage(userId, sessionId, message);
+        await scrollToBottom();
 
 		if (response) {
 			// Aggiorna titolo solo al primo messaggio
