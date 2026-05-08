@@ -179,8 +179,7 @@
 		padding: 2rem;
 		scrollbar-width: thin;
 		scrollbar-color: #2a2a3a transparent;
-        width: 70%;
-        margin: 0 auto;
+        
 	}
 
 	.messages-area::-webkit-scrollbar {
@@ -228,6 +227,8 @@
 		display: flex;
 		flex-direction: column;
 		gap: 1.25rem;
+        width: 70%;
+        margin: 0 auto;
 	}
 
 	/* Typing indicator */

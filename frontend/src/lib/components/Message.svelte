@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { storeLoggedUser } from "$lib/store/storeUser.svelte";
+
     interface Props {
         role: "user" | "assistant";
         content: string;
@@ -34,7 +36,7 @@
     </div>
 
     {#if role === "user"}
-        <div class="avatar user-avatar">U</div>
+        <div class="avatar user-avatar">{storeLoggedUser?.user.nome.charAt(0)}{storeLoggedUser?.user.cognome.charAt(0)}</div>
     {/if}
 </div>
 
