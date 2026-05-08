@@ -201,7 +201,7 @@
 		margin: 0;
 		background: #0a0a0f;
 		color: #e8e8f0;
-		font-family: 'Georgia', serif;
+		font-family: 'system-ui', serif;
 	}
 
 	.layout {
@@ -236,6 +236,7 @@
 		padding: 1.25rem 1rem;
 		border-bottom: 1px solid #1a1a28;
 		flex-shrink: 0;
+        height: 25px;
 	}
 
 	.brand {
@@ -284,7 +285,7 @@
 		border-radius: 8px;
 		color: #e8d5a3;
 		cursor: pointer;
-		font-family: 'Georgia', serif;
+		font-family: 'system-ui', serif;
 		font-size: 0.88rem;
 		display: flex;
 		align-items: center;
@@ -344,7 +345,7 @@
 		padding: 0.6rem 0.75rem;
 		color: #666;
 		cursor: pointer;
-		font-family: 'Georgia', serif;
+		font-family: 'system-ui', serif;
 		font-size: 0.83rem;
 		text-align: left;
 		display: flex;
@@ -453,7 +454,7 @@
 		cursor: pointer;
 		text-align: left;
 		padding: 0;
-		font-family: 'Georgia', serif;
+		font-family: 'system-ui', serif;
 		transition: color 0.2s;
 	}
 
@@ -485,7 +486,7 @@
 		color: #e8e8f0;
 		font-size: 0.8rem;
 		outline: none;
-		font-family: 'Georgia', serif;
+		font-family: 'system-ui', serif;
 	}
 
 	.delete-zone input:focus {
@@ -506,7 +507,7 @@
 		padding: 0.5rem;
 		cursor: pointer;
 		font-size: 0.8rem;
-		font-family: 'Georgia', serif;
+		font-family: 'system-ui', serif;
 		transition: background 0.2s;
 	}
 
@@ -521,7 +522,7 @@
 		color: #666;
 		padding: 0.55rem 0.9rem;
 		cursor: pointer;
-		font-family: 'Georgia', serif;
+		font-family: 'system-ui', serif;
 		font-size: 0.83rem;
 		display: flex;
 		align-items: center;

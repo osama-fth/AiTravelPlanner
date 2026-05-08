@@ -61,24 +61,24 @@
 		{#if mode === 'register'}
 			<div class="field-row">
 				<div class="field">
-					<label>Nome</label>
-					<input bind:value={nome} placeholder="Mario" />
+					<label for="name">Nome</label>
+					<input id="name" bind:value={nome} placeholder="Mario" />
 				</div>
 				<div class="field">
-					<label>Cognome</label>
-					<input bind:value={cognome} placeholder="Rossi" />
+					<label for="surname">Cognome</label>
+					<input id="surname" bind:value={cognome} placeholder="Rossi" />
 				</div>
 			</div>
 		{/if}
 
 		<div class="field">
-			<label>Email</label>
-			<input type="email" bind:value={email} placeholder="mario@example.com" />
+			<label for="email">Email</label>
+			<input id="email" type="email" bind:value={email} placeholder="mario@example.com" />
 		</div>
 
 		<div class="field">
-			<label>Password</label>
-			<input type="password" bind:value={password} placeholder="••••••••" />
+			<label for="password">Password</label>
+			<input id="password" type="password" bind:value={password} placeholder="••••••••" />
 		</div>
 
 		{#if error}
@@ -106,7 +106,7 @@
 		align-items: center;
 		justify-content: center;
 		background: #0a0a0f;
-		font-family: 'Georgia', serif;
+		font-family: 'system-ui', serif;
 	}
 
 	.card {

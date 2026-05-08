@@ -6,7 +6,6 @@
 
     const { role, content }: Props = $props();
 
-    // Converte markdown basilare in HTML per i messaggi dell'assistant
     function renderContent(text: string): string {
         return text
             .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
@@ -80,7 +79,7 @@
         background: #e8d5a3;
         color: #0a0a0f;
         font-weight: bold;
-        font-family: 'Georgia', serif;
+        font-family: 'system-ui', serif;
     }
 
     .bubble {
@@ -96,14 +95,14 @@
         border: 1px solid #2a2a3a;
         color: #d0d0e0;
         border-top-left-radius: 4px;
-        font-family: 'Georgia', serif;
+        font-family: 'system-ui', serif;
     }
 
     .bubble.user {
         background: #e8d5a3;
         color: #0a0a0f;
         border-top-right-radius: 4px;
-        font-family: 'Georgia', serif;
+        font-family: 'system-ui', serif;
         font-weight: 500;
     }
 
@@ -111,7 +110,7 @@
         font-size: 1.05rem;
         color: #e8d5a3;
         margin: 0.8rem 0 0.4rem;
-        font-family: 'Georgia', serif;
+        font-family: 'system-ui', serif;
     }
 
     .content.markdown :global(h3) {
