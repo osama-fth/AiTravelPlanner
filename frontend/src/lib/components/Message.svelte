@@ -1,0 +1,141 @@
+<script lang="ts">
+    interface Props {
+        role: "user" | "assistant";
+        content: string;
+    }
+
+    const { role, content }: Props = $props();
+
+    // Converte markdown basilare in HTML per i messaggi dell'assistant
+    function renderContent(text: string): string {
+        return text
+            .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+            .replace(/\*(.*?)\*/g, "<em>$1</em>")
+            .replace(/^## (.*$)/gm, "<h2>$1</h2>")
+            .replace(/^### (.*$)/gm, "<h3>$1</h3>")
+            .replace(/^- (.*$)/gm, "<li>$1</li>")
+            .replace(/(<li>.*<\/li>\n?)+/g, (m) => `<ul>${m}</ul>`)
+            .replace(/\n\n/g, "</p><p>")
+            .replace(/^(?!<[hul])/gm, "")
+            .trim();
+    }
+</script>
+
+<div class="message-row {role}">
+    {#if role === "assistant"}
+        <div class="avatar assistant-avatar">✈</div>
+    {/if}
+
+    <div class="bubble {role}">
+        {#if role === "assistant"}
+            <div class="content markdown">{@html renderContent(content)}</div>
+        {:else}
+            <div class="content">{content}</div>
+        {/if}
+    </div>
+
+    {#if role === "user"}
+        <div class="avatar user-avatar">U</div>
+    {/if}
+</div>
+
+<style>
+    .message-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        max-width: 100%;
+        animation: fadeUp 0.3s ease forwards;
+    }
+
+    .message-row.user {
+        flex-direction: row-reverse;
+    }
+
+    @keyframes fadeUp {
+        from { opacity: 0; transform: translateY(8px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+        flex-shrink: 0;
+        margin-top: 2px;
+    }
+
+    .assistant-avatar {
+        background: #1e1e2e;
+        border: 1px solid #e8d5a3;
+        color: #e8d5a3;
+        font-size: 1rem;
+    }
+
+    .user-avatar {
+        background: #e8d5a3;
+        color: #0a0a0f;
+        font-weight: bold;
+        font-family: 'Georgia', serif;
+    }
+
+    .bubble {
+        max-width: 72%;
+        padding: 0.85rem 1.1rem;
+        border-radius: 16px;
+        line-height: 1.6;
+        font-size: 0.93rem;
+    }
+
+    .bubble.assistant {
+        background: #111118;
+        border: 1px solid #2a2a3a;
+        color: #d0d0e0;
+        border-top-left-radius: 4px;
+        font-family: 'Georgia', serif;
+    }
+
+    .bubble.user {
+        background: #e8d5a3;
+        color: #0a0a0f;
+        border-top-right-radius: 4px;
+        font-family: 'Georgia', serif;
+        font-weight: 500;
+    }
+
+    .content.markdown :global(h2) {
+        font-size: 1.05rem;
+        color: #e8d5a3;
+        margin: 0.8rem 0 0.4rem;
+        font-family: 'Georgia', serif;
+    }
+
+    .content.markdown :global(h3) {
+        font-size: 0.95rem;
+        color: #c8b88a;
+        margin: 0.6rem 0 0.3rem;
+    }
+
+    .content.markdown :global(ul) {
+        padding-left: 1.2rem;
+        margin: 0.4rem 0;
+    }
+
+    .content.markdown :global(li) {
+        margin: 0.2rem 0;
+        color: #b0b0c8;
+    }
+
+    .content.markdown :global(strong) {
+        color: #e8d5a3;
+        font-weight: 600;
+    }
+
+    .content.markdown :global(p) {
+        margin: 0.4rem 0;
+    }
+</style>

@@ -34,7 +34,7 @@ def get_sessioni_utente(user_id: int) -> list[dict]:
                 titolo = meta.get("titolo", session_id)
             except (json.JSONDecodeError, TypeError):
                 pass
-        risultati.append({"session_id": session_id, "titolo": titolo, "data": data})
+        risultati.append({"session_id": session_id, "titolo": titolo, "data": str(data)})
     return risultati
 
 def set_titolo_sessione(session_id: str, titolo: str) -> None:
@@ -53,3 +53,11 @@ def get_chat_history(team: Team, session_id: str) -> list[dict]:
         if msg.role in ("user", "assistant"):
             messages.append({"role": msg.role, "content": msg.content})
     return messages
+
+def delete_session_from_db(session_id: str) -> bool:
+    conn = sqlite3.connect(DB_CONVERSATIONS_PATH)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM agent_sessions WHERE session_id = ?", (session_id,))
+    conn.commit()
+    conn.close()
+    return True

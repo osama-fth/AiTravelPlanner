@@ -1,3 +1,4 @@
+import { baseUrl } from "$lib/constants";
 import type { UserType } from "$lib/types/userType";
 
 
