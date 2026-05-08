@@ -1,6 +1,7 @@
 agno
 python-dotenv
-streamlit
+fastapi
+uvicorn[standard]
 requests
 duckduckgo-search
 chromadb
