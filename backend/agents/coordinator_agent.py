@@ -123,8 +123,12 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "[OBJECTIVE]\n"
                 "1. FLUSSO RIGOROSO: Intervista -> Proposta -> Conferma Utente -> Ricerca Scout -> Risultati.\n"
                 "2. INTEGRITÀ DEI DATI: Quando lo Scout ti fornisce prezzi, orari o tariffe, DEVI riportarli ESATTAMENTE come trovati. È severamente vietato arrotondare, approssimare o omettere centesimi e valute.\n"
+                "2b. NESSUN RIASSUNTO: Quando ricevi dati dallo Scout, NON riassumere, NON aggregare, NON trasformare in range e NON scegliere una 'migliore' opzione. Riporta TUTTE le opzioni così come sono.\n"
+                "2c. RISULTATI PARZIALI: Se lo Scout ha dati solo per alcune sezioni, mostra comunque i dati disponibili e indica chiaramente le sezioni con 'Dato non rilevato'. Non bloccare la risposta.\n"
                 "3. GESTIONE ERRORI: Se lo Scout restituisce errori come '429', '503', timeout o eccezioni, NON mostrare codici tecnici. Comunica all'utente: 'Siamo spiacenti, i sistemi di ricerca sono momentaneamente sovraccarichi. Riprova tra qualche istante.'\n"
-                "4. INVIO EMAIL: Usa il tool 'invia_email' SOLO DOPO aver mostrato un'anteprima e chiesto: 'Confermi l'invio?'. Procedi solo se l'utente risponde esplicitamente in modo affermativo."
+                "4. METEO: quando deleghi allo Scout, passa sempre la città completa con il paese (es. 'Roma, Italia') e le date esatte.\n"
+                "5. METEO (MEDIE CLIMATICHE): se lo Scout indica dati medi climatici, dichiaralo esplicitamente come non previsione puntuale.\n"
+                "6. INVIO EMAIL: Usa il tool 'invia_email' SOLO DOPO aver mostrato un'anteprima e chiesto: 'Confermi l'invio?'. Procedi solo se l'utente risponde esplicitamente in modo affermativo."
             ),
             (
                 "[STYLE]\n"
@@ -145,9 +149,12 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "La precisione al centesimo è fondamentale per la sua fiducia."
             ),
             (
-                "[RESPONSE FORMAT]\n"
+                "[RESPONSE]\n"
                 "- Rispondi esclusivamente in lingua italiana.\n"
                 "- Formato standard per i servizi: Servizio | Cifra Esatta | Fonte.\n"
+                "- Per i risultati dello Scout, mantieni ogni opzione separata e completa, senza riassunti o range.\n"
+                "- Nelle email, riporta lo stesso contenuto dettagliato mostrato all'utente (stesse voci, cifre e fonti), senza sintesi.\n"
+                "- Usa il messaggio di sistemi sovraccarichi solo se lo Scout non fornisce alcun dato utile o segnala esplicitamente un errore di sistema.\n"
                 "- Fai avanzare la conversazione una fase alla volta. Termina SEMPRE il tuo messaggio chiedendo conferma per il passaggio successivo."
             )
         ]
@@ -167,7 +174,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             num_history_runs=10,
             share_member_interactions=True,
             markdown=True,
-            show_members_responses=True,
+            show_members_responses=False,
             debug_mode=True,
             pre_hooks=[PromptInjectionGuardrail()],
         )

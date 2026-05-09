@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import requests
@@ -32,6 +32,9 @@ from dotenv import load_dotenv
 # ---------------------------------------------------------------------------
 GEOCODING_API: str = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_API: str = "https://api.open-meteo.com/v1/forecast"
+CLIMATE_API: str = "https://climate-api.open-meteo.com/v1/climate"
+MAX_FORECAST_DAYS: int = 16
+CLIMATE_REFERENCE_PERIOD: str = "1991-2020"
 
 
 # ===========================================================================
@@ -44,11 +47,29 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
     """
     city_clean = city.strip()
 
+    try:
+        start_dt = date.fromisoformat(start_date)
+        end_dt = date.fromisoformat(end_date)
+    except ValueError:
+        return json.dumps({
+            "error": True,
+            "message": "Formato data non valido. Usa YYYY-MM-DD.",
+        })
+
+    if end_dt < start_dt:
+        return json.dumps({
+            "error": True,
+            "message": "Intervallo date non valido: end_date precedente a start_date.",
+        })
+
+    max_date = date.today() + timedelta(days=MAX_FORECAST_DAYS)
+    use_climate = start_dt > max_date or end_dt > max_date
+
     # --- Geocoding ---
     try:
         geo_resp = requests.get(
             GEOCODING_API,
-            params={"name": city_clean, "count": 1, "language": "en", "format": "json"},
+            params={"name": city_clean, "count": 5, "language": "en", "format": "json"},
             timeout=10,
         )
         geo_resp.raise_for_status()
@@ -65,11 +86,85 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
             )
         })
 
+    if len(geo_data["results"]) > 1 and "," not in city_clean:
+        hints = []
+        for item in geo_data["results"][:3]:
+            name = item.get("name")
+            country = item.get("country")
+            if name and country:
+                hints.append(f"{name}, {country}")
+        hint_str = "; ".join(hints)
+        msg = "Richiesta ambigua. Specifica la citta con il paese (es. 'Sal, Cape Verde')."
+        if hint_str:
+            msg = f"{msg} Possibili risultati: {hint_str}."
+        return json.dumps({"error": True, "message": msg})
+
     loc = geo_data["results"][0]
     lat = loc["latitude"]
     lon = loc["longitude"]
     tz = loc.get("timezone", "Europe/Rome")
     city_display = loc.get("name", city_clean)
+
+    if use_climate:
+        climate_start = start_dt.replace(year=1991)
+        climate_end = end_dt.replace(year=1991)
+        if climate_end < climate_start:
+            climate_end = climate_end.replace(year=1992)
+
+        try:
+            climate_params: dict[str, Any] = {
+                "latitude": lat,
+                "longitude": lon,
+                "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
+                "start_date": climate_start.isoformat(),
+                "end_date": climate_end.isoformat(),
+                "timezone": tz,
+                "models": "ERA5",
+            }
+            climate_resp = requests.get(CLIMATE_API, params=climate_params, timeout=10)
+            climate_resp.raise_for_status()
+            climate_data = climate_resp.json()
+        except Exception as exc:
+            return json.dumps({
+                "error": True,
+                "message": f"Medie climatiche non disponibili per '{city_clean}': {exc}",
+            })
+
+        if "daily" not in climate_data:
+            return json.dumps({
+                "error": True,
+                "message": "Nessun dato climatico restituito dall'API Open-Meteo.",
+            })
+
+        daily = climate_data["daily"]
+        temp_max = daily.get("temperature_2m_max") or daily.get("temperature_2m_max_mean")
+        temp_min = daily.get("temperature_2m_min") or daily.get("temperature_2m_min_mean")
+        precip = daily.get("precipitation_sum") or daily.get("precipitation_sum_mean")
+
+        days = []
+        for i in range(len(daily["time"])):
+            days.append({
+                "date": daily["time"][i],
+                "temp_max_c": temp_max[i] if temp_max else None,
+                "temp_min_c": temp_min[i] if temp_min else None,
+                "precipitation_mm": precip[i] if precip else None,
+            })
+
+        return json.dumps({
+            "city": city_display,
+            "latitude": lat,
+            "longitude": lon,
+            "timezone": tz,
+            "climate_average": True,
+            "reference_period": CLIMATE_REFERENCE_PERIOD,
+            "requested_range": {"start_date": start_date, "end_date": end_date},
+            "climate_range": {
+                "start_date": climate_start.isoformat(),
+                "end_date": climate_end.isoformat(),
+            },
+            "weather_forecast": days,
+            "_note": "Dati medi climatici: non sono previsioni puntuali.",
+        })
 
     # --- Forecast ---
     try:
@@ -161,7 +256,9 @@ def create_scout_agent() -> Agent:
             "1. Cerca ampiamente: Usa web_search con query mirate per trovare OTA e siti ufficiali.\n"
             "2. Estrai in profondità: Usa read_url sui 2 o 3 link più promettenti. Scorri il contenuto per trovare le vere tariffe.\n"
             "3. Incrocia i dati: Non fermarti alla prima tariffa. Conferma il prezzo su una seconda fonte.\n"
-            "Non inventare mai i dati. Le stime sono ammesse solo se 3 tentativi di read_url falliscono."
+            "Non inventare mai i dati. Le stime sono ammesse solo se 3 tentativi di read_url falliscono. "
+            "Non usare range o sintesi (es. 'da X a Y') al posto di opzioni specifiche: se non trovi prezzi esatti, scrivi 'Dato non rilevato'. "
+            "Se una categoria fallisce, NON interrompere il lavoro: completa le altre sezioni e riporta 'Dato non rilevato' nella sezione mancante."
         ),
         (
             "[STYLE]\n"
@@ -183,11 +280,13 @@ def create_scout_agent() -> Agent:
             "da impacchettare per l'utente finale. Più sei preciso, migliore sarà il suo lavoro."
         ),
         (
-            "[RESPONSE FORMAT]\n"
+            "[RESPONSE]\n"
             "- TESTO SEMPLICE. ZERO formattazione markdown (niente grassetti, corsivi, o tabelle).\n"
-            "- Nessun link cliccabile nell'output.\n"
+            "- Nessun link o URL nell'output (niente http/https o domini).\n"
             "- Riporta le cifre esatte trovate e la relativa valuta.\n"
-            "- Se un dato non si trova dopo ricerche approfondite, scrivi esplicitamente: 'Dato non rilevato'."
+            "- Se un dato non si trova dopo ricerche approfondite, scrivi esplicitamente: 'Dato non rilevato'.\n"
+            "- Includi sempre tutte le sezioni (VOLI, HOTEL, ATTIVITÀ, METEO), anche quando una sezione non ha dati.\n"
+            "- Non aggiungere consigli su come cercare i dati o su dove prenotare."
         )
     ]
 

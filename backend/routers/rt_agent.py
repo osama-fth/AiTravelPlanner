@@ -15,7 +15,7 @@ router = APIRouter(prefix="/agent")
 RUNS_LOCK = threading.Lock()
 ACTIVE_RUNS: dict[str, str] = {}
 
-RUN_TIMEOUT_SECONDS = 45
+RUN_TIMEOUT_SECONDS = 120
 
 @router.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
@@ -35,10 +35,7 @@ def chat(req: ChatRequest):
                 with RUNS_LOCK:
                     ACTIVE_RUNS[req.session_id] = run_id
 
-            if timeout_reached and run_id:
-                team.cancel_run(run_id)
-
-            if chunk.event in (TeamRunEvent.run_content, RunEvent.run_content):
+            if chunk.event == TeamRunEvent.run_content:
                 content_pieces.append(chunk.content or "")
             elif chunk.event in (TeamRunEvent.run_cancelled, RunEvent.run_cancelled):
                 with RUNS_LOCK:
@@ -49,14 +46,26 @@ def chat(req: ChatRequest):
 
             if not timeout_reached and (time.monotonic() - started_at) > RUN_TIMEOUT_SECONDS:
                 timeout_reached = True
-                if run_id:
-                    team.cancel_run(run_id)
+                break
 
-        with RUNS_LOCK:
-            ACTIVE_RUNS.pop(req.session_id, None)
+        if not timeout_reached:
+            with RUNS_LOCK:
+                ACTIVE_RUNS.pop(req.session_id, None)
 
         response_text = "".join(content_pieces).strip()
-        if not response_text:
+        if timeout_reached:
+            if response_text:
+                response_text = (
+                    f"{response_text}\n\n"
+                    "Nota: la risposta sta impiegando piu tempo del previsto. "
+                    "Vuoi che riprovi o restringiamo la richiesta?"
+                )
+            else:
+                response_text = (
+                    "La risposta sta impiegando piu tempo del previsto. "
+                    "Vuoi che riprovi o restringiamo la richiesta?"
+                )
+        elif not response_text:
             response_text = "Nessuna risposta disponibile. Riprova tra poco."
         return ChatResponse(response=response_text)
     except ValueError as exc:
