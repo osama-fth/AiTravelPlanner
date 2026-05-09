@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { storeLoggedUser } from "$lib/store/storeUser.svelte";
+    import MarkdownIt from "markdown-it";
+    import DOMPurify from "isomorphic-dompurify";
 
     interface Props {
         role: "user" | "assistant";
@@ -8,17 +10,15 @@
 
     const { role, content }: Props = $props();
 
+    const md = new MarkdownIt({
+        breaks: true,
+        linkify: false,
+        html: false
+    });
+
     function renderContent(text: string): string {
-        return text
-            .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-            .replace(/\*(.*?)\*/g, "<em>$1</em>")
-            .replace(/^## (.*$)/gm, "<h2>$1</h2>")
-            .replace(/^### (.*$)/gm, "<h3>$1</h3>")
-            .replace(/^- (.*$)/gm, "<li>$1</li>")
-            .replace(/(<li>.*<\/li>\n?)+/g, (m) => `<ul>${m}</ul>`)
-            .replace(/\n\n/g, "</p><p>")
-            .replace(/^(?!<[hul])/gm, "")
-            .trim();
+        const rawHtml = md.render(text ?? "");
+        return DOMPurify.sanitize(rawHtml);
     }
 </script>
 
@@ -138,5 +138,25 @@
 
     .content.markdown :global(p) {
         margin: 0.4rem 0;
+    }
+
+    .content.markdown :global(a) {
+        color: #d6c18a;
+        text-decoration: underline;
+    }
+
+    .content.markdown :global(code) {
+        background: #1a1a24;
+        padding: 0.1rem 0.3rem;
+        border-radius: 4px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        font-size: 0.85em;
+    }
+
+    .content.markdown :global(pre) {
+        background: #0f0f18;
+        padding: 0.7rem 0.9rem;
+        border-radius: 8px;
+        overflow-x: auto;
     }
 </style>
