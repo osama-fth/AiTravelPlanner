@@ -236,7 +236,7 @@
 		padding: 1.25rem 1rem;
 		border-bottom: 1px solid #1a1a28;
 		flex-shrink: 0;
-        height: 25px;
+		height: 25px;
 	}
 
 	.brand {

@@ -37,7 +37,7 @@
 
 		// Invia al backend
 		const response = await storeConversation.sendMessage(userId, sessionId, message);
-        await scrollToBottom();
+		await scrollToBottom();
 
 		if (response) {
 			cancelRequested = false;
@@ -145,10 +145,10 @@
 				bind:this={textareaEl}
 				bind:value={inputValue}
 				oninput={autoResize}
-                onkeydown={handleKeydown}
+				onkeydown={handleKeydown}
 				rows="1"
 				style="overflow: hidden;"
-                placeholder="Come posso aiutarti?"
+				placeholder="Come posso aiutarti?"
 			></textarea>
 			{#if storeConversation.loading}
 				<button onclick={handleStop} class="stop-btn" aria-label="Stop">
@@ -217,7 +217,6 @@
 		padding: 2rem;
 		scrollbar-width: thin;
 		scrollbar-color: #2a2a3a transparent;
-        
 	}
 
 	.messages-area::-webkit-scrollbar {
@@ -265,8 +264,8 @@
 		display: flex;
 		flex-direction: column;
 		gap: 1.25rem;
-        width: 70%;
-        margin: 0 auto;
+		width: 70%;
+		margin: 0 auto;
 	}
 
 	/* Typing indicator */
@@ -335,16 +334,16 @@
 	.input-area {
 		height: fit-content;
 		padding: 20px 60px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
 	}
 
 	.input-wrapper {
 		display: flex;
 		align-items: center;
 		height: fit-content;
-        width: 60%;
+		width: 60%;
 		gap: 0.75rem;
 		background: #111118;
 		border: 1px solid #2a2a3a;
