@@ -13,6 +13,9 @@
 	let inputValue = $state('');
 	let chatContainer: HTMLDivElement;
 	let cancelRequested = false;
+	let toastMessage = $state('');
+	let toastVisible = $state(false);
+	let toastTimeout: ReturnType<typeof setTimeout> | null = null;
 
 	async function scrollToBottom() {
 		await tick();
@@ -49,7 +52,7 @@
 		} else if (cancelRequested) {
 			storeConversation.messages.push({
 				role: 'assistant',
-				content: 'Operazione annullata. Se vuoi, puoi riprovare.'
+				content: 'La richiesta è stata annullata.'
 			});
 			cancelRequested = false;
 		} else {
@@ -67,6 +70,18 @@
 		const userId = storeLoggedUser.user.id_utente!;
 		const sessionId = storeConversation.currentSessionId;
 		await storeConversation.cancelRun(userId, sessionId);
+		showToast('La richiesta è stata interrotta.');
+	}
+
+	function showToast(message: string) {
+		toastMessage = message;
+		toastVisible = true;
+		if (toastTimeout) {
+			clearTimeout(toastTimeout);
+		}
+		toastTimeout = setTimeout(() => {
+			toastVisible = false;
+		}, 5000);
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
@@ -161,6 +176,10 @@
 		</div>
 		<p class="input-hint">Premi Invio per inviare, Shift+Invio per andare a capo</p>
 	</div>
+
+	{#if toastVisible}
+		<div class="toast" role="status" aria-live="polite">{toastMessage}</div>
+	{/if}
 </div>
 
 <style>
@@ -169,6 +188,7 @@
 		flex-direction: column;
 		height: 100vh;
 		overflow: hidden;
+		position: relative;
 	}
 
 	.chat-header {
@@ -430,5 +450,19 @@
 		font-size: 0.72rem;
 		color: #333;
 		text-align: center;
+	}
+
+	.toast {
+		position: absolute;
+		right: 24px;
+		top: 24px;
+		background: #b32924;
+		border: 1px solid #7e1a17;
+		color: #fff2f2;
+		padding: 0.85rem 1.1rem;
+		border-radius: 12px;
+		font-size: 0.95rem;
+		box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+		z-index: 10;
 	}
 </style>
