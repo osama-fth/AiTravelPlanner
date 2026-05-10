@@ -27,6 +27,10 @@
 	}
 
 	async function handleRegister() {
+		if (!nome.trim() || !cognome.trim() || !email.trim() || !password.trim()) {
+			error = 'Tutti i campi sono obbligatori.';
+			return;
+		}
 		loading = true;
 		error = '';
 		const newUser: UserType = { nome, cognome, email, password };
@@ -62,23 +66,61 @@
 			<div class="field-row">
 				<div class="field">
 					<label for="name">Nome</label>
-					<input id="name" bind:value={nome} placeholder="Mario" />
+					<input
+						id="name"
+						bind:value={nome}
+						placeholder="Mario"
+						onkeydown={(e) => {
+							if (e.key === 'Enter') {
+								handleRegister();
+							}
+						}}
+					/>
 				</div>
 				<div class="field">
 					<label for="surname">Cognome</label>
-					<input id="surname" bind:value={cognome} placeholder="Rossi" />
+					<input
+						id="surname"
+						bind:value={cognome}
+						placeholder="Rossi"
+						onkeydown={(e) => {
+							if (e.key === 'Enter') {
+								handleRegister();
+							}
+						}}
+					/>
 				</div>
 			</div>
 		{/if}
 
 		<div class="field">
 			<label for="email">Email</label>
-			<input id="email" type="email" bind:value={email} placeholder="mario@example.com" />
+			<input
+				id="email"
+				type="email"
+				bind:value={email}
+				placeholder="mario@example.com"
+				onkeydown={(e) => {
+					if (e.key === 'Enter') {
+						mode === 'login' ? handleLogin() : handleRegister();
+					}
+				}}
+			/>
 		</div>
 
 		<div class="field">
 			<label for="password">Password</label>
-			<input id="password" type="password" bind:value={password} placeholder="••••••••" />
+			<input
+				id="password"
+				type="password"
+				bind:value={password}
+				placeholder="••••••••"
+				onkeydown={(e) => {
+					if (e.key === 'Enter') {
+						mode === 'login' ? handleLogin() : handleRegister();
+					}
+				}}
+			/>
 		</div>
 
 		{#if error}
