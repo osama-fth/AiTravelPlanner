@@ -437,20 +437,6 @@
 		display: block;
 	}
 
-	.spinner {
-		width: 14px;
-		height: 14px;
-		border: 2px solid #0a0a0f;
-		border-top-color: transparent;
-		border-radius: 50%;
-		animation: spin 0.7s linear infinite;
-	}
-
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
 
 	.input-hint {
 		margin: 0.4rem 0 0;
