@@ -38,6 +38,7 @@
 	}
 
 	async function handleNewChat() {
+		if (storeConversation.loading) return;
 		storeConversation.newChat(userId);
 		titolo = `Ciao ${user.nome}, pianifichiamo un nuovo viaggio!`;
 	}
@@ -48,11 +49,13 @@
 	}
 
 	async function handleLogout() {
+		if (storeConversation.loading) return;
 		await storeLoggedUser.logout();
 		goto('/login');
 	}
 
 	async function handleDeleteAccount() {
+		if (storeConversation.loading) return;
 		if (deleteEmail !== user.email) {
 			deleteError = 'Email non corrisponde.';
 			return;
@@ -100,7 +103,11 @@
 
 		{#if sidebarOpen}
 			<!-- Nuova chat -->
-			<button class="new-chat-btn" onclick={handleNewChat}>
+			<button
+				class="new-chat-btn"
+				onclick={handleNewChat}
+				style:cursor={storeConversation.loading ? 'not-allowed' : 'pointer'}
+			>
 				<svg width="14" height="14" viewBox="0 0 24 24" fill="none">
 					<path
 						d="M12 5v14M5 12h14"
@@ -122,7 +129,9 @@
 								class="session-btn"
 								class:active={session.session_id === storeConversation.currentSessionId}
 								style:cursor={storeConversation.loading ? 'not-allowed' : 'pointer'}
-								onclick={() => !storeConversation.loading && handleSelectSession(session.session_id, session.titolo)}
+								onclick={() =>
+									!storeConversation.loading &&
+									handleSelectSession(session.session_id, session.titolo)}
 							>
 								<span class="session-dot"></span>
 								<span class="session-title">{session.titolo}</span>
@@ -132,7 +141,8 @@
 								class="session-delete"
 								style:cursor={storeConversation.loading ? 'not-allowed' : 'pointer'}
 								aria-label="Elimina chat"
-								onclick={(e) => !storeConversation.loading && handleDeleteSession(e, session.session_id)}
+								onclick={(e) =>
+									!storeConversation.loading && handleDeleteSession(e, session.session_id)}
 							>
 								🗑
 							</button>
@@ -166,11 +176,21 @@
 						{#if deleteError}
 							<p class="delete-error">{deleteError}</p>
 						{/if}
-						<button class="delete-btn" onclick={handleDeleteAccount}> 🗑 Elimina account </button>
+						<button
+							class="delete-btn"
+							onclick={handleDeleteAccount}
+							style:cursor={storeConversation.loading ? 'not-allowed' : 'pointer'}
+						>
+							🗑 Elimina account
+						</button>
 					</div>
 				{/if}
 
-				<button class="logout-btn" onclick={handleLogout}>
+				<button
+					class="logout-btn"
+					onclick={handleLogout}
+					style:cursor={storeConversation.loading ? 'not-allowed' : 'pointer'}
+				>
 					<svg width="14" height="14" viewBox="0 0 24 24" fill="none">
 						<path
 							d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"
