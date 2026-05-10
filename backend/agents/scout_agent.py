@@ -21,7 +21,7 @@ from typing import Any
 
 import requests
 from agno.agent import Agent
-from agno.models.groq import Groq
+from agno.models.google import Gemini
 from agno.tools import tool
 from agno.tools.jina import JinaReaderTools
 from agno.tools.websearch import WebSearchTools
@@ -219,9 +219,9 @@ def create_scout_agent() -> Agent:
     """
     load_dotenv()
     
-    groq_api_key = os.getenv("GROQ_API_KEY")
-    if not groq_api_key:
-        raise ValueError("GROQ_API_KEY non trovata. Controlla il file .env.")
+    google_api_key = os.getenv("GOOGLE_API_KEY")
+    if not google_api_key:
+        raise ValueError("GOOGLE_API_KEY non trovata. Controlla il file .env.")
         
     model_id = os.getenv("SCOUT_MODEL", "")
     oggi_str = date.today()
@@ -236,7 +236,7 @@ def create_scout_agent() -> Agent:
     jina_reader = JinaReaderTools(
         enable_read_url=True,
         enable_search_query=False,
-        max_content_length=20000,
+        max_content_length=50000,
         timeout=60,
     )
 
@@ -294,7 +294,7 @@ def create_scout_agent() -> Agent:
         id="scout-agent",
         name="Booking & Service Scout",
         role="Agente Data-Miner specializzato in deep web scraping e verifica incrociata dei dati.",
-        model=Groq(id=model_id, api_key=groq_api_key),
+        model=Gemini(id=model_id, api_key=google_api_key),
         tools=[web_search, jina_reader, get_city_weather],
         instructions=costar_instructions,
         markdown=False,
