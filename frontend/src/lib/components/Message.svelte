@@ -10,7 +10,9 @@
 	}
 
 	const { role, content, reasoning = null }: Props = $props();
-	const reasoningText = reasoning && reasoning.trim() ? reasoning : 'Nessun ragionamento disponibile.';
+	const reasoningText = $derived(
+		reasoning?.trim() ? reasoning : 'Nessun ragionamento disponibile.'
+	);
 
 	const md = new MarkdownIt({
 		breaks: true,
@@ -27,6 +29,11 @@
 <div class="message-row {role}">
 	{#if role === 'assistant'}
 		<div class="avatar assistant-avatar">✈</div>
+	{/if}
+	{#if role === 'user'}
+		<div class="avatar user-avatar">
+			{storeLoggedUser?.user.nome.charAt(0)}{storeLoggedUser?.user.cognome.charAt(0)}
+		</div>
 	{/if}
 
 	<div class="message-column {role}">
@@ -45,12 +52,6 @@
 			{/if}
 		</div>
 	</div>
-
-	{#if role === 'user'}
-		<div class="avatar user-avatar">
-			{storeLoggedUser?.user.nome.charAt(0)}{storeLoggedUser?.user.cognome.charAt(0)}
-		</div>
-	{/if}
 </div>
 
 <style>
