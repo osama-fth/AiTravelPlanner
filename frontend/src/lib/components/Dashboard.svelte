@@ -121,7 +121,8 @@
 							<button
 								class="session-btn"
 								class:active={session.session_id === storeConversation.currentSessionId}
-								onclick={() => handleSelectSession(session.session_id, session.titolo)}
+								style:cursor={storeConversation.loading ? 'not-allowed' : 'pointer'}
+								onclick={() => !storeConversation.loading && handleSelectSession(session.session_id, session.titolo)}
 							>
 								<span class="session-dot"></span>
 								<span class="session-title">{session.titolo}</span>
@@ -129,8 +130,9 @@
 
 							<button
 								class="session-delete"
+								style:cursor={storeConversation.loading ? 'not-allowed' : 'pointer'}
 								aria-label="Elimina chat"
-								onclick={(e) => handleDeleteSession(e, session.session_id)}
+								onclick={(e) => !storeConversation.loading && handleDeleteSession(e, session.session_id)}
 							>
 								🗑
 							</button>
