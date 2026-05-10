@@ -9,6 +9,7 @@ export interface SessionType {
 export interface MessageType {
 	role: 'user' | 'assistant';
 	content: string;
+	reasoning?: string | null;
 }
 
 interface ConversationsStore {
@@ -21,7 +22,11 @@ interface ConversationsStore {
 	fetchSessions(userId: number): Promise<boolean>;
 	fetchHistory(userId: number, sessionId: string): Promise<boolean>;
 	setTitolo(sessionId: string, titolo: string): Promise<boolean>;
-	sendMessage(userId: number, sessionId: string, message: string): Promise<string | null>;
+	sendMessage(
+		userId: number,
+		sessionId: string,
+		message: string
+	): Promise<{ response: string; reasoning?: string | null } | null>;
 	cancelRun(userId: number, sessionId: string): Promise<boolean>;
 	newChat(userId: number): void;
 	selectSession(userId: number, sessionId: string): Promise<boolean>;
@@ -84,7 +89,11 @@ export const storeConversation: ConversationsStore = $state({
 		}
 	},
 
-	async sendMessage(userId: number, sessionId: string, message: string): Promise<string | null> {
+	async sendMessage(
+		userId: number,
+		sessionId: string,
+		message: string
+	): Promise<{ response: string; reasoning?: string | null } | null> {
 		try {
 			storeConversation.loading = true;
 			storeConversation.abortController = new AbortController();
@@ -96,7 +105,10 @@ export const storeConversation: ConversationsStore = $state({
 			});
 			if (response.ok) {
 				const data = await response.json();
-				return data.response as string;
+				return {
+					response: data.response as string,
+					reasoning: (data.reasoning as string | null | undefined) ?? null
+				};
 			}
 			return null;
 		} catch (error) {

@@ -48,7 +48,11 @@
 				storeConversation.nuovaChat = false;
 			}
 
-			storeConversation.messages.push({ role: 'assistant', content: response });
+			storeConversation.messages.push({
+				role: 'assistant',
+				content: response.response,
+				reasoning: response.reasoning ?? null
+			});
 		} else if (cancelRequested) {
 			storeConversation.messages.push({
 				role: 'assistant',
@@ -123,7 +127,11 @@
 		{:else}
 			<div class="messages-list">
 				{#each storeConversation.messages as message, i (i)}
-					<Message role={message.role} content={message.content} />
+					<Message
+						role={message.role}
+						content={message.content}
+						reasoning={message.reasoning}
+					/>
 				{/each}
 
 				{#if storeConversation.loading}

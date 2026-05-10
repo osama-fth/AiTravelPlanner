@@ -6,9 +6,11 @@
 	interface Props {
 		role: 'user' | 'assistant';
 		content: string;
+		reasoning?: string | null;
 	}
 
-	const { role, content }: Props = $props();
+	const { role, content, reasoning = null }: Props = $props();
+	const reasoningText = reasoning && reasoning.trim() ? reasoning : 'Nessun ragionamento disponibile.';
 
 	const md = new MarkdownIt({
 		breaks: true,
@@ -27,12 +29,21 @@
 		<div class="avatar assistant-avatar">✈</div>
 	{/if}
 
-	<div class="bubble {role}">
+	<div class="message-column {role}">
 		{#if role === 'assistant'}
-			<div class="content markdown">{@html renderContent(content)}</div>
-		{:else}
-			<div class="content">{content}</div>
+			<details class="reasoning">
+				<summary>Ragionamento</summary>
+				<div class="reasoning-content markdown">{@html renderContent(reasoningText)}</div>
+			</details>
 		{/if}
+
+		<div class="bubble {role}">
+			{#if role === 'assistant'}
+				<div class="content markdown">{@html renderContent(content)}</div>
+			{:else}
+				<div class="content">{content}</div>
+			{/if}
+		</div>
 	</div>
 
 	{#if role === 'user'}
@@ -66,6 +77,17 @@
 		}
 	}
 
+	.message-column {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		max-width: 72%;
+	}
+
+	.message-column.user {
+		align-items: flex-end;
+	}
+
 	.avatar {
 		width: 34px;
 		height: 34px;
@@ -93,11 +115,35 @@
 	}
 
 	.bubble {
-		max-width: 72%;
 		padding: 0.85rem 1.1rem;
 		border-radius: 16px;
 		line-height: 1.6;
 		font-size: 0.93rem;
+	}
+
+	.reasoning {
+		width: 100%;
+		background: #0f0f18;
+		border: 1px dashed #2a2a3a;
+		border-radius: 10px;
+		padding: 0.5rem 0.75rem;
+		color: #b0b0c8;
+		font-size: 0.82rem;
+	}
+
+	.reasoning summary {
+		cursor: pointer;
+		color: #e8d5a3;
+		font-weight: 600;
+		list-style: none;
+	}
+
+	.reasoning summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.reasoning-content {
+		margin-top: 0.4rem;
 	}
 
 	.bubble.assistant {

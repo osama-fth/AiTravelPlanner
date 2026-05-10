@@ -23,6 +23,7 @@ from agno.team import Team
 from agno.team.mode import TeamMode
 from agno.guardrails import PromptInjectionGuardrail
 from agno.tools import tool
+from agno.tools.reasoning import ReasoningTools
 from dotenv import load_dotenv
 
 from agents.scout_agent import create_scout_agent
@@ -128,7 +129,8 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "3. GESTIONE ERRORI: Se lo Scout restituisce errori come '429', '503', timeout o eccezioni, NON mostrare codici tecnici. Comunica all'utente: 'Siamo spiacenti, i sistemi di ricerca sono momentaneamente sovraccarichi. Riprova tra qualche istante.'\n"
                 "4. METEO: quando deleghi allo Scout, passa sempre la città completa con il paese (es. 'Roma, Italia') e le date esatte.\n"
                 "5. METEO (MEDIE CLIMATICHE): se lo Scout indica dati medi climatici, dichiaralo esplicitamente come non previsione puntuale.\n"
-                "6. INVIO EMAIL: Usa il tool 'invia_email' SOLO DOPO aver mostrato un'anteprima e chiesto: 'Confermi l'invio?'. Procedi solo se l'utente risponde esplicitamente in modo affermativo."
+                "6. INVIO EMAIL: Usa il tool 'invia_email' SOLO DOPO aver mostrato un'anteprima e chiesto: 'Confermi l'invio?'. Procedi solo se l'utente risponde esplicitamente in modo affermativo.\n"
+                "7. FUORI AMBITO: Se la richiesta non e legata ai viaggi, rispondi con un rifiuto gentile e reindirizza verso il tema viaggio (meta, date, budget)."
             ),
             (
                 "[STYLE]\n"
@@ -155,6 +157,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "- Per i risultati dello Scout, mantieni ogni opzione separata e completa, senza riassunti o range.\n"
                 "- Nelle email, riporta lo stesso contenuto dettagliato mostrato all'utente (stesse voci, cifre e fonti), senza sintesi.\n"
                 "- Usa il messaggio di sistemi sovraccarichi solo se lo Scout non fornisce alcun dato utile o segnala esplicitamente un errore di sistema.\n"
+                "- Per richieste fuori ambito: rifiuta con cortesia e fai una domanda di reindirizzamento su viaggio (meta, date, budget).\n"
                 "- Fai avanzare la conversazione una fase alla volta. Termina SEMPRE il tuo messaggio chiedendo conferma per il passaggio successivo."
             )
         ]
@@ -165,7 +168,14 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             mode=TeamMode.coordinate,
             model=Gemini(id=coordinator_model_id, api_key=google_api_key),
             members=[scout],
-            tools=[invia_email],
+            tools=[
+                ReasoningTools(
+                    enable_think=True,
+                    enable_analyze=True,
+                    add_instructions=True,
+                ),
+                invia_email,
+            ],
             instructions=instructions,
             db=agno_storage,
             session_id=session_id,

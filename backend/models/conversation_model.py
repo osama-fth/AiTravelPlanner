@@ -16,6 +16,7 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     response: str
+    reasoning: str | None = None
 
 
 class CancelRunRequest(BaseModel):
