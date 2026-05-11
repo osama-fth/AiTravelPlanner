@@ -124,7 +124,6 @@
 	}
 
 	.reasoning {
-		width: 100%;
 		background: #0f0f18;
 		border: 1px dashed #2a2a3a;
 		border-radius: 10px;
