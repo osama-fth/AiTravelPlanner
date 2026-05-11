@@ -3,6 +3,9 @@
 	import Message from '$lib/components/Message.svelte';
 	import { storeLoggedUser } from '$lib/store/storeUser.svelte';
 	import { storeConversation } from '$lib/store/storeConversation.svelte';
+	import SendIcon from './icons/SendIcon.svelte';
+	import StopIcon from './icons/StopIcon.svelte';
+	import PlaneIcon from './icons/PlaneIcon.svelte';
 
 	interface Props {
 		titolo: string;
@@ -120,18 +123,14 @@
 	<div class="messages-area" bind:this={chatContainer}>
 		{#if storeConversation.messages.length === 0}
 			<div class="empty-state">
-				<div class="empty-icon">✈️</div>
+				<div class="empty-icon"><PlaneIcon /></div>
 				<p class="empty-title">Pianifichiamo un viaggio?</p>
 				<p class="empty-sub">Dimmi dove vuoi andare e ti aiuterò a organizzare tutto.</p>
 			</div>
 		{:else}
 			<div class="messages-list">
 				{#each storeConversation.messages as message, i (i)}
-					<Message
-						role={message.role}
-						content={message.content}
-						reasoning={message.reasoning}
-					/>
+					<Message role={message.role} content={message.content} reasoning={message.reasoning} />
 				{/each}
 
 				{#if storeConversation.loading}
@@ -160,7 +159,7 @@
 			></textarea>
 			{#if storeConversation.loading}
 				<button onclick={handleStop} class="stop-btn" aria-label="Stop">
-					<span class="stop-icon"></span>
+					<StopIcon />
 				</button>
 			{:else}
 				<button
@@ -169,16 +168,7 @@
 					class="send-btn"
 					aria-label="Invia"
 				>
-					<svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-						<path d="M22 2L11 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-						<path
-							d="M22 2L15 22L11 13L2 9L22 2Z"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						/>
-					</svg>
+					<SendIcon />
 				</button>
 			{/if}
 		</div>
@@ -428,15 +418,6 @@
 		opacity: 0.85;
 		transform: scale(1.05);
 	}
-
-	.stop-icon {
-		width: 12px;
-		height: 12px;
-		background: #0a0a0f;
-		border-radius: 2px;
-		display: block;
-	}
-
 
 	.input-hint {
 		margin: 0.4rem 0 0;

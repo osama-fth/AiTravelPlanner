@@ -4,6 +4,10 @@
 	import { storeLoggedUser } from '$lib/store/storeUser.svelte';
 	import { storeConversation } from '$lib/store/storeConversation.svelte';
 	import Chat from '$lib/components/Chat.svelte';
+	import AddIcon from './icons/AddIcon.svelte';
+	import DeleteIcon from './icons/DeleteIcon.svelte';
+	import LogOutIcon from './icons/LogOutIcon.svelte';
+	import PlaneIcon from './icons/PlaneIcon.svelte';
 
 	let titolo = $state('Pianifichiamo un nuovo viaggio insieme!');
 	let showDeleteConfirm = $state(false);
@@ -71,7 +75,7 @@
 	<aside class="sidebar" class:closed={!sidebarOpen}>
 		<div class="sidebar-header">
 			<div class="brand">
-				<span class="brand-icon">✈</span>
+				<span class="brand-icon"><PlaneIcon /></span>
 				{#if sidebarOpen}
 					<span class="brand-name">AiTravelPlanner</span>
 				{/if}
@@ -108,14 +112,7 @@
 				onclick={handleNewChat}
 				style:cursor={storeConversation.loading ? 'not-allowed' : 'pointer'}
 			>
-				<svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-					<path
-						d="M12 5v14M5 12h14"
-						stroke="currentColor"
-						stroke-width="2.5"
-						stroke-linecap="round"
-					/>
-				</svg>
+				<AddIcon />
 				Nuova chat
 			</button>
 
@@ -144,7 +141,7 @@
 								onclick={(e) =>
 									!storeConversation.loading && handleDeleteSession(e, session.session_id)}
 							>
-								🗑
+								<DeleteIcon />
 							</button>
 						</div>
 					{:else}
@@ -191,21 +188,7 @@
 					onclick={handleLogout}
 					style:cursor={storeConversation.loading ? 'not-allowed' : 'pointer'}
 				>
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-						<path
-							d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-						/>
-						<path
-							d="M16 17l5-5-5-5M21 12H9"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-						/>
-					</svg>
+					<LogOutIcon />
 					Logout
 				</button>
 			</div>

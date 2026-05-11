@@ -2,6 +2,7 @@
 	import { storeLoggedUser } from '$lib/store/storeUser.svelte';
 	import MarkdownIt from 'markdown-it';
 	import DOMPurify from 'isomorphic-dompurify';
+	import PlaneIcon from './icons/PlaneIcon.svelte';
 
 	interface Props {
 		role: 'user' | 'assistant';
@@ -28,7 +29,7 @@
 
 <div class="message-row {role}">
 	{#if role === 'assistant'}
-		<div class="avatar assistant-avatar">✈</div>
+		<div class="avatar assistant-avatar"><PlaneIcon /></div>
 	{/if}
 	{#if role === 'user'}
 		<div class="avatar user-avatar">
