@@ -65,7 +65,15 @@ export const storeConversation: ConversationsStore = $state({
 				baseUrl + `/AiTravelPlanner/conversation/sessions/${userId}/history/${sessionId}`
 			);
 			if (response.ok) {
-				storeConversation.messages = await response.json();
+				const raw = await response.json();
+				storeConversation.messages = Array.isArray(raw)
+					? raw.filter(
+							(m) =>
+								(m?.role === 'user' || m?.role === 'assistant') &&
+								typeof m?.content === 'string' &&
+								m.content.trim().length > 0
+						)
+					: [];
 				return true;
 			}
 			return false;

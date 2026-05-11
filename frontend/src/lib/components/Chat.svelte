@@ -129,13 +129,13 @@
 			</div>
 		{:else}
 			<div class="messages-list">
-				{#each storeConversation.messages as message, i (i)}
+				{#each storeConversation.messages as message}
 					<Message role={message.role} content={message.content} reasoning={message.reasoning} />
 				{/each}
 
 				{#if storeConversation.loading}
 					<div class="message-row assistant">
-						<div class="avatar assistant-avatar">✈</div>
+						<div class="avatar assistant-avatar"><PlaneIcon /></div>
 						<div class="bubble assistant typing">
 							<span></span><span></span><span></span>
 						</div>
