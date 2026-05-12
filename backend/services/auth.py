@@ -10,23 +10,33 @@ def init_db():
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS utenti (
             id_utente INTEGER PRIMARY KEY AUTOINCREMENT,
+            ruolo TEXT DEFAULT 'utente',
             email TEXT UNIQUE,
             nome TEXT,
             cognome TEXT,
             password TEXT
-        );
+        );        
     ''')
+    admin_email = "admin@gmail.com"
+    admin_password = "admin"
+    cursor.execute("SELECT 1 FROM utenti WHERE email = ?", (admin_email,))
+    if cursor.fetchone() is None:
+        password_hash = bcrypt.hashpw(admin_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+        cursor.execute(
+            "INSERT INTO utenti (ruolo, nome, cognome, email, password) VALUES (?, ?, ?, ?, ?)",
+            ("admin", "Admin", "Default", admin_email, password_hash)
+        )
     conn.commit()
     conn.close()
 
-def creazione_utente(nome: str, cognome: str, email: str, password_hash: str):
+def creazione_utente(ruolo: str,nome: str, cognome: str, email: str, password_hash: str):
     init_db()
     conn = sqlite3.connect(DB_USER_PATH)
     cursor = conn.cursor()
     try:
         cursor.execute(
-            "INSERT INTO utenti (nome, cognome, email, password) VALUES (?, ?, ?, ?)",
-            (nome, cognome, email, password_hash)
+            "INSERT INTO utenti (ruolo, nome, cognome, email, password) VALUES (?, ?, ?, ?, ?)",
+            (ruolo, nome, cognome, email, password_hash)
         )
         conn.commit()
         return True, "Registrazione completata."
@@ -44,9 +54,10 @@ def login_utente(email: str, password_in_chiaro: str):
     conn.close()
     if not user:
         return False, "Credenziali errate."
-    if bcrypt.checkpw(password_in_chiaro.encode("utf-8"), user[4].encode("utf-8")):
-        return True, {"id_utente": user[0], "email": user[1], "nome": user[2], "cognome": user[3]}
+    if bcrypt.checkpw(password_in_chiaro.encode("utf-8"), user[5].encode("utf-8")):
+        return True, {"id_utente": user[0], "ruolo": user[1], "email": user[2], "nome": user[3], "cognome": user[4]}
     return False, "Credenziali errate."
+
 
 def cancellazione_utente(email: str):
     init_db()

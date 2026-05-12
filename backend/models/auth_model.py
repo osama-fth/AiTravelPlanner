@@ -1,6 +1,7 @@
 from pydantic import BaseModel
 
 class RegisterRequest(BaseModel):
+    ruolo: str
     nome: str
     cognome: str
     email: str
@@ -13,8 +14,9 @@ class LoginRequest(BaseModel):
 class DeleteRequest(BaseModel):
     email: str
 
-class UserResponse(BaseModel):
+class UserResponse(BaseModel):    
     id_utente: int
+    ruolo: str
     email: str
     nome: str
     cognome: str

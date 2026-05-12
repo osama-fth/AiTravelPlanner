@@ -11,7 +11,7 @@ def register(req: RegisterRequest):
     password_hash = bcrypt.hashpw(
         req.password.encode("utf-8"), bcrypt.gensalt()
     ).decode("utf-8")
-    ok, msg = creazione_utente(req.nome, req.cognome, req.email, password_hash)
+    ok, msg = creazione_utente(req.ruolo, req.nome, req.cognome, req.email, password_hash)
     if not ok:
         raise HTTPException(status_code=409, detail=msg)
     return {"message": msg}
@@ -32,4 +32,3 @@ def delete(req: DeleteRequest):
         raise HTTPException(status_code=404, detail=msg)
     return {"message": msg}
 
-# implementare logout
