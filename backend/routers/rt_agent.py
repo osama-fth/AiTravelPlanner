@@ -18,8 +18,10 @@ ACTIVE_RUNS: dict[str, str] = {}
 
 RUN_TIMEOUT_SECONDS = 120
 
+
 @router.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
+    run_id: str | None = None
     try:
         team = create_coordinator_agent(
             user_id=req.user_id,
@@ -27,7 +29,6 @@ def chat(req: ChatRequest):
         )
         content_pieces: list[str] = []
         reasoning_content: str | None = None
-        run_id: str | None = None
         timeout_reached = False
         started_at = time.monotonic()
 
@@ -71,10 +72,7 @@ def chat(req: ChatRequest):
                 )
         elif not response_text:
             response_text = "Nessuna risposta disponibile. Riprova tra poco."
-        return ChatResponse(
-            response=response_text,
-            reasoning=reasoning_content,
-        )
+        return ChatResponse(response=response_text, reasoning=reasoning_content)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except InputCheckError as exc:
