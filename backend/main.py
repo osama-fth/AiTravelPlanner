@@ -7,6 +7,7 @@ load_dotenv()
 from routers.rt_auth import router as auth_router
 from routers.rt_conversation import router as conv_router
 from routers.rt_agent import router as agent_router
+from routers.rt_rag import router as rag_router
 
 app = FastAPI(title="AiTravelPlanner API")
 
@@ -21,3 +22,4 @@ app.add_middleware(
 app.include_router(auth_router, prefix="/AiTravelPlanner")
 app.include_router(conv_router, prefix="/AiTravelPlanner")
 app.include_router(agent_router, prefix="/AiTravelPlanner")
+app.include_router(rag_router, prefix="/AiTravelPlanner")

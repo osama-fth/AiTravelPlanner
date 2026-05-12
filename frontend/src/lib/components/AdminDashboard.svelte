@@ -5,11 +5,11 @@
 	import PlaneIcon from './icons/PlaneIcon.svelte';
 	import { baseUrl } from '$lib/constants';
 	import type { UserType } from '$lib/types/userType';
-	// Supponiamo tu abbia un file input o un trigger per i documenti
 
 	let users: UserType[] = $state([]);
 
 	let isUploading = $state(false);
+	let fileInput: HTMLInputElement;
 
 	async function loadUsers() {
 		try {
@@ -23,7 +23,6 @@
 	}
 
 	onMount(() => {
-		// Protezione rotta: se non è admin torna alla chat
 		if (storeLoggedUser.user.ruolo !== 'admin') {
 			goto('/dashboard');
 			return;
@@ -31,9 +30,34 @@
 		loadUsers();
 	});
 
-	async function handleFileUpload() {
-		// Logica per caricamento documentazione (RAG/PDF/etc)
-		alert('Funzionalità di caricamento documenti attivata.');
+	async function handleFileUpload(event: Event) {
+		const target = event.target as HTMLInputElement;
+		const file = target.files?.[0];
+
+		if (!file) return;
+
+		isUploading = true;
+		const formData = new FormData();
+		formData.append('file', file);
+
+		try {
+			const res = await fetch(`${baseUrl}/AiTravelPlanner/rt_rag/upload-temp`, {
+				method: 'POST',
+				body: formData
+			});
+
+			if (res.ok) {
+				alert('File caricato con successo nella cartella temp!');
+			} else {
+				throw new Error('Caricamento fallito');
+			}
+		} catch (e) {
+			console.error(e);
+			alert('Errore durante il caricamento');
+		} finally {
+			isUploading = false;
+			target.value = '';
+		}
 	}
 
 	function handleBackToChat() {
@@ -50,7 +74,16 @@
 		</div>
 
 		<div class="header-actions">
-			<button class="upload-btn" onclick={handleFileUpload}> 📁 Carica Documentazione </button>
+			<input
+				type="file"
+				bind:this={fileInput}
+				onchange={handleFileUpload}
+				style="display: none;"
+				accept=".pdf,.doc,.docx,.txt"
+			/>
+			<button class="upload-btn" onclick={() => fileInput.click()} disabled={isUploading}>
+				{isUploading ? 'Caricamento...' : '📁 Carica Documentazione'}
+			</button>
 			<button class="back-btn" onclick={handleBackToChat}> ← Torna alla Chat </button>
 		</div>
 	</header>
