@@ -22,6 +22,8 @@ from agno.models.google import Gemini
 from agno.team import Team
 from agno.team.mode import TeamMode
 from agents.guardrails.prompt_injection_it import prompt_injection_guardrail
+from agents.guardrails.pii_it import pii_guardrail
+from agno.guardrails.openai import OpenAIModerationGuardrail
 from agno.tools import tool
 from agno.tools.reasoning import ReasoningTools
 from dotenv import load_dotenv
@@ -243,7 +245,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             markdown=True,
             show_members_responses=True,
             debug_mode=True,
-            pre_hooks=[prompt_injection_guardrail()],
+            pre_hooks=[prompt_injection_guardrail(), pii_guardrail(), OpenAIModerationGuardrail()],
         )
 
         return travel_team
