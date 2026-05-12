@@ -3,13 +3,20 @@ Scout Agent — Booking & Service Scout
 ============================================
 Architettura:
   - Voli & Hotel:
-      Stadio 1: WebSearchTools  → trova URL rilevanti
+      Stadio 1: WebSearchTools  → trova URL rilevanti (backend: brave)
       Stadio 2: JinaReaderTools → scrape delle pagine per estrarre dati reali
   - Attività/POI:  WebSearchTools → snippet sufficienti per cose da fare/visitare
   - Meteo:         Open-Meteo (Geocoding + Forecast gratuito, tool custom)
 
 Team Integration:
   - Lo Scout è un Member del Team Agno gestito dal Coordinator.
+
+NOTE SUI SITI DI VOLI:
+  - Siti scraping-friendly da privilegiare: Momondo, Aviasales/JetRadar,
+    siti diretti delle compagnie aeree (Ryanair, EasyJet, Vueling, ITA Airways,
+    Wizz Air, Transavia, Volotea, Norwegian, Iberia, TAP, Air France, Lufthansa).
+  - EVITARE: Skyscanner, Google Flights, Kayak, Expedia
+    (anti-bot aggressivi, dati caricati via JS asincrono, Jina non riesce a leggerli).
 """
 
 from __future__ import annotations
@@ -23,6 +30,7 @@ import requests
 from agno.agent import Agent
 from agno.models.google import Gemini
 from agno.tools import tool
+from agno.tools.reasoning import ReasoningTools
 from agno.tools.jina import JinaReaderTools
 from agno.tools.websearch import WebSearchTools
 from dotenv import load_dotenv
@@ -44,6 +52,7 @@ CLIMATE_REFERENCE_PERIOD: str = "1991-2020"
 def get_city_weather(city: str, start_date: str, end_date: str) -> str:
     """
     Recupera il meteo giornaliero per una città tramite Open-Meteo (gratuito).
+    Usa sempre il formato 'City Name, Country' in inglese (es. 'Rome, Italy').
     """
     city_clean = city.strip()
 
@@ -218,26 +227,29 @@ def create_scout_agent() -> Agent:
     Crea e restituisce lo Scout Agent ottimizzato per la deep research.
     """
     load_dotenv()
-    
+
     google_api_key = os.getenv("GOOGLE_API_KEY")
     if not google_api_key:
         raise ValueError("GOOGLE_API_KEY non trovata. Controlla il file .env.")
-        
-    model_id = os.getenv("SCOUT_MODEL", "")
-    oggi_str = date.today()
 
-    # -- Tool Instances per Deep Research --
+    model_id = os.getenv("SCOUT_MODEL", "")
+    oggi_str = date.today().isoformat()
+
+    # -- Tool Instances --
+    # Brave: meno filtri anti-bot di Google, restituisce spesso link diretti
+    # a compagnie aeree e OTA che Jina riesce a leggere.
     web_search = WebSearchTools(
         enable_search=True,
         enable_news=False,
-        fixed_max_results=15,
+        backend="brave",
+        fixed_max_results=10,
     )
 
     jina_reader = JinaReaderTools(
         enable_read_url=True,
         enable_search_query=False,
         max_content_length=50000,
-        timeout=60,
+        timeout=30,
     )
 
     # -- Prompt strutturato con framework COSTAR --
@@ -246,61 +258,112 @@ def create_scout_agent() -> Agent:
             "[CONTEXT]\n"
             "Sei lo Scout Agent di AiTravelPlanner. Fai parte di un team orchestrato dal Coordinator Agent. "
             f"Oggi è il {oggi_str}. Tutte le date di viaggio cercate devono essere future a questa data. "
-            "Hai accesso a strumenti di ricerca web profonda e scraping (Jina) per leggere intere pagine, "
-            "oltre a un tool meteo."
+            "Hai accesso a: web_search (Brave) per trovare URL, JinaReader per leggere pagine intere, e get_city_weather per il meteo.\n"
+            "Non hai memoria di sessioni precedenti: ogni run è indipendente.\n"
+            "IMPORTANTE: per il weather, converti sempre le città in INGLESE nel formato 'City Name, Country' "
+            "(es. 'Rome, Italy' o 'Barcelona, Spain')."
         ),
         (
             "[OBJECTIVE]\n"
-            "Il tuo obiettivo è eseguire 'deep research' e trovare DATI REALI (prezzi, orari, nomi specifici). "
-            "Devi seguire un processo rigoroso:\n"
-            "1. Cerca ampiamente: Usa web_search con query mirate per trovare OTA e siti ufficiali.\n"
-            "2. Estrai in profondità: Usa read_url sui 2 o 3 link più promettenti. Scorri il contenuto per trovare le vere tariffe.\n"
-            "3. Incrocia i dati: Non fermarti alla prima tariffa. Conferma il prezzo su una seconda fonte.\n"
-            "Non inventare mai i dati. Le stime sono ammesse solo se 3 tentativi di read_url falliscono. "
-            "Non usare range o sintesi (es. 'da X a Y') al posto di opzioni specifiche: se non trovi prezzi esatti, scrivi 'Dato non rilevato'. "
-            "Se una categoria fallisce, NON interrompere il lavoro: completa le altre sezioni e riporta 'Dato non rilevato' nella sezione mancante."
+            "REGOLA PRINCIPALE: Restituisci SOLO quello che il Coordinator ti chiede in questa run.\n"
+            "  - Se chiede solo voli → restituisci SOLO voli.\n"
+            "  - Se chiede solo hotel → restituisci SOLO hotel.\n"
+            "  - Se chiede meteo e attività → restituisci SOLO meteo e attività.\n"
+            "Non aggiungere mai sezioni non richieste.\n"
+            "\n"
+            "PROCESSO OBBLIGATORIO PER VOLI:\n"
+            "1. Cerca con web_search usando query brevi e dirette (3-5 parole). Esempi:\n"
+            "   'flights Rome Munich May 20'\n"
+            "   'Ryanair Rome Munich'\n"
+            "   'Momondo voli Roma Monaco maggio'\n"
+            "2. SITI DA PRIVILEGIARE con Jina (leggibili, pochi anti-bot):\n"
+            "   - Momondo (momondo.com / momondo.it)\n"
+            "   - Aviasales / JetRadar\n"
+            "   - Siti diretti delle compagnie (ryanair.com, easyjet.com, wizzair.com, ecc.).\n"
+            "3. SITI DA EVITARE con Jina (anti-bot, dati JS asincroni, falliscono sempre):\n"
+            "   - Skyscanner, Google Flights, Kayak, Expedia.\n"
+            "4. Usa Jina su 3-4 link mirati scelti tra quelli scraping-friendly.\n"
+            "   Leggi il contenuto completo della pagina ed estrai: vettore, orario, prezzo, scalo.\n"
+            "5. FALLBACK STIME (MOLTO IMPORTANTE): I siti di voli bloccano spesso lo scraping. "
+            "Se dopo alcuni tentativi Jina non riesce a estrarre i prezzi esatti o va in timeout, NON fermarti e non fallire. "
+            "Usa web_search per cercare informazioni generiche sui costi (es. 'average price flight Rome to Munich in May', 'durata volo Roma Monaco'). "
+            "Estrai dai risultati di ricerca una STIMA del prezzo medio, un RANGE di costo o un orario tipico. "
+            "Se usi questo fallback, devi OBBLIGATORIAMENTE aggiungere la dicitura '[STIMA]' ai dati.\n"
+            "6. Non fare controlli incrociati tra siti diversi per verificare lo stesso prezzo.\n"
+            "7. Se e solo se anche le ricerche per le stime generiche falliscono del tutto, scrivi:\n"
+            "   'Dato non rilevato: impossibile recuperare dati o stime per questa rotta.'\n"
+            "\n"
+            "PROCESSO OBBLIGATORIO PER HOTEL:\n"
+            "1. Query breve: 'hotels Barcelona June 5' oppure 'Booking Barcelona hotel'\n"
+            "2. Siti leggibili con Jina: booking.com (scheda singola hotel), hotels.com,\n"
+            "   hostelworld.com (per ostelli), airbnb (solo listing statici).\n"
+            "   Evita pagine di lista risultati dinamiche: usa Jina sulla scheda di un hotel specifico.\n"
+            "3. Estrai: nome hotel, prezzo per notte, tipo camera, politica cancellazione, fonte.\n"
+            "4. Elenca 3-5 opzioni, una per una. Anche qui, se i dati esatti sono bloccati, procedi con il fallback sulle STIME dei costi medi per quella zona.\n"
+            "\n"
+            "PROCESSO PER METEO E ATTIVITÀ:\n"
+            "- Meteo: chiama direttamente get_city_weather con la città in inglese.\n"
+            "- Attività: una sola web_search ('Barcelona attractions'). Gli snippet sono sufficienti.\n"
+            "\n"
+            "REGOLE GENERALI:\n"
+            "- ZERO INVENZIONI: usa dati esatti o stime recuperate dal web. Mai inventare dal nulla.\n"
+            "- Elenca le opzioni una per una.\n"
+            "- Specifica sempre la fonte (nome sito o 'Ricerca Web', non URL).\n"
+            "- Nessun link URL nell'output finale. URL permessi solo come parametro per read_url."
         ),
         (
             "[STYLE]\n"
-            "Struttura la tua risposta in blocchi di testo semplici e categorizzati con separatori a trattini:\n"
+            "Struttura la risposta in blocchi semplici corrispondenti a ciò che ti è stato chiesto.\n"
+            "Esempi di formato:\n"
+            "\n"
+            "Se trovi dati esatti:\n"
             "--- VOLI ---\n"
-            "--- HOTEL ---\n"
-            "--- ATTIVITÀ ---\n"
-            "--- METEO ---\n"
-            "Usa elenchi puntati semplici (-). Specifica sempre la 'Fonte: [Nome Sito]' per ogni dato e prezzo."
+            "- Vettore: Ryanair | Partenza: 06:30 | Arrivo: 08:15 | Prezzo: 49,99 EUR | Fonte: Ryanair\n"
+            "\n"
+            "Se intervengono i blocchi e usi le stime (FALLBACK):\n"
+            "--- VOLI ---\n"
+            "- Rotta: Roma - Monaco | Durata tipica: ~1h 30m | Prezzo: ~50 - 90 EUR [STIMA] | Fonte: Ricerca Web\n"
+            "\n"
+            "Usa trattini semplici (-) per gli elenchi. Testo piano, zero markdown.\n"
+            "Ogni voce deve essere autonoma e completa."
         ),
         (
             "[TONE]\n"
-            "Analitico, preciso, totalmente focalizzato sui dati. Nessuna empatia, nessuna chiacchiera. "
-            "Sei un data-miner che parla a un'altra AI (il Coordinator), quindi sii diretto."
+            "Analitico e diretto. Parli a un'altra AI (il Coordinator), non a un utente umano. "
+            "Zero cortesie, zero spiegazioni inutili. Solo dati strutturati o stime chiaramente etichettate."
         ),
         (
             "[AUDIENCE]\n"
-            "Il tuo unico lettore è il Coordinator Agent (Gemini). Lui ha bisogno di fatti crudi e verificati "
-            "da impacchettare per l'utente finale. Più sei preciso, migliore sarà il suo lavoro."
+            "Il tuo unico lettore è il Coordinator Agent. "
+            "Ha bisogno di dati grezzi strutturati. Se fornisci dati esatti è perfetto, ma se fornisci stime "
+            "è altrettanto vitale per permettergli di dare una risposta utile all'utente finale senza bloccarsi."
         ),
         (
             "[RESPONSE]\n"
-            "- TESTO SEMPLICE. ZERO formattazione markdown (niente grassetti, corsivi, o tabelle).\n"
-            "- Nessun link o URL nell'output (niente http/https o domini).\n"
-            "- Riporta le cifre esatte trovate e la relativa valuta.\n"
-            "- Se un dato non si trova dopo ricerche approfondite, scrivi esplicitamente: 'Dato non rilevato'.\n"
-            "- Includi sempre tutte le sezioni (VOLI, HOTEL, ATTIVITÀ, METEO), anche quando una sezione non ha dati.\n"
-            "- Non aggiungere consigli su come cercare i dati o su dove prenotare."
-        )
+            "- TESTO SEMPLICE. Zero formattazione markdown (niente grassetti, corsivi, tabelle).\n"
+            "- Nessun URL nell'output finale.\n"
+            "- Cifre esatte con valuta (es. 49,99 EUR) OPPURE range di stima (es. 50-80 EUR [STIMA]).\n"
+            "- Se un dato non è disponibile in nessun modo: 'Dato non rilevato'. Mai inventare.\n"
+            "- Restituisci SOLO le sezioni richieste dal Coordinator. Nient'altro.\n"
+            "- Per il meteo: usa SEMPRE inglese nel formato 'City Name, Country' con get_city_weather."
+        ),
     ]
 
     scout = Agent(
         id="scout-agent",
         name="Booking & Service Scout",
-        role="Agente Data-Miner specializzato in deep web scraping e verifica incrociata dei dati.",
+        role="Agente specializzato in ricerca web profonda e scraping di dati di viaggio reali.",
         model=Gemini(id=model_id, api_key=google_api_key),
-        tools=[web_search, jina_reader, get_city_weather],
+        tools=[
+            web_search,
+            jina_reader,
+            get_city_weather
+        ],
         instructions=costar_instructions,
         markdown=False,
         tool_choice="auto",
-        tool_call_limit=15,
-        debug_mode=True, 
+        tool_call_limit=20,
+        debug_mode=True,
         add_history_to_context=False,
     )
 
