@@ -116,6 +116,16 @@
 				Nuova chat
 			</button>
 
+			{#if storeLoggedUser.user.ruolo === 'admin'}
+				<button
+					class="new-chat-btn"
+					onclick={() => goto('/admin')}
+					style:cursor={storeConversation.loading ? 'not-allowed' : 'pointer'}
+				>
+					Pannello Admin
+				</button>
+			{/if}
+
 			<!-- Sessioni -->
 			<div class="sessions-section">
 				<span class="sessions-label">Cronologia</span>

@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 import bcrypt
 
 from models.auth_model import RegisterRequest, LoginRequest, DeleteRequest, UserResponse
-from services.auth import creazione_utente, login_utente, cancellazione_utente
+from services.auth import creazione_utente, elenco_utenti, login_utente, cancellazione_utente
 
 router = APIRouter(prefix="/auth")
 
@@ -31,4 +31,8 @@ def delete(req: DeleteRequest):
     if not ok:
         raise HTTPException(status_code=404, detail=msg)
     return {"message": msg}
+
+@router.get("/users")
+def get_users():
+    return elenco_utenti()
 

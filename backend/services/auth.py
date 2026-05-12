@@ -70,3 +70,22 @@ def cancellazione_utente(email: str):
     if eliminato > 0:
         return True, "Account rimosso."
     return False, "Utente non trovato."
+
+
+def elenco_utenti():
+    init_db()
+    conn = sqlite3.connect(DB_USER_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT id_utente, ruolo, email, nome, cognome FROM utenti")
+    rows = cursor.fetchall()
+    conn.close()
+    return [
+        {
+            "id_utente": r[0],
+            "ruolo": r[1],
+            "email": r[2],
+            "nome": r[3],
+            "cognome": r[4]
+        }
+        for r in rows
+    ]
