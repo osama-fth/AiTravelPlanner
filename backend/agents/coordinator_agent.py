@@ -21,7 +21,7 @@ from agno.db.sqlite import SqliteDb
 from agno.models.google import Gemini
 from agno.team import Team
 from agno.team.mode import TeamMode
-from agno.guardrails import PromptInjectionGuardrail
+from agents.guardrails.prompt_injection_it import prompt_injection_guardrail
 from agno.tools import tool
 from agno.tools.reasoning import ReasoningTools
 from dotenv import load_dotenv
@@ -129,7 +129,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "Non delegare mai più fasi insieme: causa timeout e output incompleti.\n"
                 "\n"
                 "FASE 1 — INTERVISTA\n"
-                "Raccogli obbligatoriamente: città di partenza, destinazione, date di andata e ritorno, "
+                "Raccogli obbligatoriamente: città di partenza, destinazione, numero passengeri, date di andata e ritorno, "
                 "durata, budget indicativo, preferenze (voli diretti/con scalo, tipo hotel, interessi).\n"
                 "Termina chiedendo: 'Confermato? Procedo con la ricerca dei voli?'\n"
                 "\n"
@@ -243,24 +243,13 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             markdown=True,
             show_members_responses=True,
             debug_mode=True,
-            pre_hooks=[PromptInjectionGuardrail()],
+            pre_hooks=[prompt_injection_guardrail()],
         )
 
         return travel_team
 
     except Exception as e:
         error_msg = str(e)
-        if "429" in error_msg:
-            raise RuntimeError(
-                "Siamo spiacenti, i sistemi sono momentaneamente sovraccarichi "
-                "(Rate Limit - 429). Riprova tra qualche istante."
-            )
-        elif "503" in error_msg:
-            raise RuntimeError(
-                "Siamo spiacenti, il servizio è temporaneamente non disponibile "
-                "(Errore 503). Riprova più tardi."
-            )
-        else:
-            raise RuntimeError(
-                f"Impossibile inizializzare il Coordinator Agent: {error_msg}"
-            )
+        raise RuntimeError(
+            f"Impossibile inizializzare il Coordinator Agent: {error_msg}"
+        )
