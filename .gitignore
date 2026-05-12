@@ -5,6 +5,7 @@ __pycache__
 backend/.venv
 backend/venv
 backend/data
+backend/temp_uploads
 
 frontend/node_modules/
 frontend/.svelte-kit/
