@@ -19,8 +19,7 @@ def titolo(req: SetTitoloRequest):
 
 @router.get("/sessions/{user_id}/history/{session_id}")
 def history(user_id: int, session_id: str):
-    team = create_coordinator_agent(user_id=user_id, session_id=session_id)
-    return get_chat_history(team, session_id)
+    return get_chat_history(session_id)
 
 @router.delete("/deletesessions/{session_id}")
 def delete_session(session_id: str):
