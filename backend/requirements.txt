@@ -1,8 +1,9 @@
 agno
 python-dotenv
-streamlit
+fastapi
+uvicorn[standard]
 requests
-duckduckgo-search
+# duckduckgo-search non serve
 chromadb
 mistralai
 groq
@@ -10,4 +11,4 @@ bcrypt
 google-genai
 ddgs
 sqlalchemy
-openai
+# openai non serve

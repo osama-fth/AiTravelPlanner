@@ -25,27 +25,10 @@ Per massimizzare la riproducibilità e la valutazione, il progetto segue rigoros
 ## 4. Stack Tecnologico
 * **LLM Engine:** Groq (per garantire velocità estrema e bassa latenza).
 * **Orchestrazione Agentica:** Framework **Agno** (ex Phidata).
-* **Frontend:** Streamlit (implementazione di "Agentic UI").
+* **Frontend:** Svelte 
 * **Storage Relazionale:** SQLite (gestione utenti, ruoli e sessioni).
 * **Storage Vettoriale (RAG):** ChromaDB o Qdrant (Persistent Local Mode).
 * **Dati RAG:** Documenti di "Viaggiare Sicuri" convertiti in formato Markdown (`.md`) per ottimizzare il chunking e la precisione del recupero.
-
----
-
-## 5. Architettura del Software e Moduli
-L'applicazione è suddivisa in moduli per garantire la separazione delle responsabilità:
-
-```text
-AiTravel_planner/
-├── .env                  # Variabili d'ambiente (GROQ_API_KEY)
-├── requirements.txt      # Dipendenze (agno, groq, streamlit, requests, etc.)
-├── main.py               # Entry point e interfaccia Streamlit
-├── auth.py               # Gestione DB SQLite, hashing password e sessioni
-├── agents.py             # Definizione degli agenti Agno e dei Tool custom
-├── knowledge_base.py     # Pipeline RAG: caricamento .md e gestione Vector DB
-├── knowledge/            # Repository locale dei file Markdown ministeriali
-└── data/                 # Folder per la persistenza dei database locali
-```
 
 ---
 
