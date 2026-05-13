@@ -39,35 +39,18 @@
 		inputValue = '';
 
 		// Invia al backend
-		const response = await storeConversation.sendMessage(userId, sessionId, message);
+		await storeConversation.sendMessage(userId, sessionId, message);
 		await scrollToBottom();
 
-		if (response) {
-			cancelRequested = false;
-			// Aggiorna titolo solo al primo messaggio
-			if (storeConversation.nuovaChat) {
-				await storeConversation.setTitolo(sessionId, message);
-				await storeConversation.fetchSessions(userId);
-				storeConversation.nuovaChat = false;
-			}
-
-			storeConversation.messages.push({
-				role: 'assistant',
-				content: response.response,
-				reasoning: response.reasoning ?? null
-			});
-		} else if (cancelRequested) {
-			storeConversation.messages.push({
-				role: 'assistant',
-				content: 'La richiesta è stata annullata.'
-			});
-			cancelRequested = false;
-		} else {
-			storeConversation.messages.push({
-				role: 'assistant',
-				content: 'Errore durante la risposta. Riprova più tardi.'
-			});
+		// Aggiorna titolo solo al primo messaggio
+		if (storeConversation.nuovaChat) {
+			await storeConversation.setTitolo(sessionId, message);
+			await storeConversation.fetchSessions(userId);
+			storeConversation.nuovaChat = false;
 		}
+
+		await storeConversation.fetchHistory(userId, sessionId);
+		cancelRequested = false;
 		await scrollToBottom();
 	}
 
@@ -77,6 +60,8 @@
 		const userId = storeLoggedUser.user.id_utente!;
 		const sessionId = storeConversation.currentSessionId;
 		await storeConversation.cancelRun(userId, sessionId);
+		await storeConversation.fetchHistory(userId, sessionId);
+		cancelRequested = false;
 		showToast('La richiesta è stata interrotta.');
 	}
 

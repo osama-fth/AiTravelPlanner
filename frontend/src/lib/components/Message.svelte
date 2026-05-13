@@ -11,9 +11,7 @@
 	}
 
 	const { role, content, reasoning = null }: Props = $props();
-	const reasoningText = $derived(
-		reasoning?.trim() ? reasoning : 'Nessun ragionamento disponibile.'
-	);
+	const hasReasoning = $derived(!!reasoning && reasoning.trim().length > 0);
 
 	const md = new MarkdownIt({
 		breaks: true,
@@ -38,10 +36,10 @@
 	{/if}
 
 	<div class="message-column {role}">
-		{#if role === 'assistant'}
+		{#if role === 'assistant' && hasReasoning}
 			<details class="reasoning">
 				<summary>Ragionamento</summary>
-				<div class="reasoning-content markdown">{@html renderContent(reasoningText)}</div>
+				<div class="reasoning-content markdown">{@html renderContent(reasoning)}</div>
 			</details>
 		{/if}
 

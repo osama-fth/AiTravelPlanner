@@ -190,6 +190,11 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "l'utente verso il tema viaggio."
             ),
             (
+                "[REASONING TOOLS]\n"
+                "- Quando usi il tool think() devi includere SEMPRE gli argomenti: title, thought, action.\n"
+                "- Il campo thought e' obbligatorio: non ometterlo per evitare errori di validazione."
+            ),
+            (
                 "[STYLE]\n"
                 "- Usa intestazioni markdown (##) e liste puntate per organizzare i risultati.\n"
                 "- Sezioni standard: ✈️ Voli, 🏨 Hotel, 🌤️ Meteo, 🎯 Attività.\n"
@@ -245,7 +250,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             markdown=True,
             show_members_responses=True,
             debug_mode=True,
-            pre_hooks=[prompt_injection_guardrail(), pii_guardrail(), OpenAIModerationGuardrail()],
+            pre_hooks=[prompt_injection_guardrail(), pii_guardrail()],
         )
 
         return travel_team
