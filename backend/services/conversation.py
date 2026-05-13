@@ -361,17 +361,17 @@ def set_titolo_sessione(session_id: str, titolo: str) -> None:
     conn.commit()
     conn.close()
 
-
-def add_error_run(session_id: str, user_id: int, user_message: str, assistant_message: str, reasoning_message: str) -> None:
-    upsert_run_entry(
-        session_id=session_id,
-        user_id=user_id,
-        user_message=user_message,
-        assistant_message=assistant_message,
-        reasoning_message=reasoning_message,
-        status="error",
-        error_type="legacy",
-    )
+# NON VEVIVA USATA QUINDI HO COMMENTATO
+# def add_error_run(session_id: str, user_id: int, user_message: str, assistant_message: str, reasoning_message: str) -> None:
+#     upsert_run_entry(
+#         session_id=session_id,
+#         user_id=user_id,
+#         user_message=user_message,
+#         assistant_message=assistant_message,
+#         reasoning_message=reasoning_message,
+#         status="error",
+#         error_type="legacy",
+#     )
 
 
 def delete_session_from_db(session_id: str) -> bool:
