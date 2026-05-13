@@ -8,10 +8,16 @@
 		role: 'user' | 'assistant';
 		content: string;
 		reasoning?: string | null;
+		status?: string | null;
 	}
 
-	const { role, content, reasoning = null }: Props = $props();
+	const { role, content, reasoning = null, status = null }: Props = $props();
 	const hasReasoning = $derived(!!reasoning && reasoning.trim().length > 0);
+	const isSystemMessage = $derived(
+		role === 'assistant' &&
+		!!status &&
+		['error', 'timeout', 'cancelled', 'blocked', 'empty', 'validation', 'exception'].includes(status)
+	);
 
 	const md = new MarkdownIt({
 		breaks: true,
@@ -43,7 +49,7 @@
 			</details>
 		{/if}
 
-		<div class="bubble {role}">
+		<div class="bubble {role}" class:alert={isSystemMessage}>
 			{#if role === 'assistant'}
 				<div class="content markdown">{@html renderContent(content)}</div>
 			{:else}
@@ -151,6 +157,12 @@
 		color: #d0d0e0;
 		border-top-left-radius: 4px;
 		font-family: 'system-ui', serif;
+	}
+
+	.bubble.assistant.alert {
+		background: #1a0f12;
+		border: 1px solid #4a2a31;
+		color: #f0c6cc;
 	}
 
 	.bubble.user {

@@ -47,6 +47,22 @@ def _normalize_error(text: str) -> str:
         return text
 
 
+def _looks_like_system_error(raw: str) -> bool:
+    upper = raw.upper()
+    return any(
+        token in upper
+        for token in (
+            "MALFORMED_FUNCTION_CALL",
+            "FINISHREASON",
+            "MAX RETRIES",
+            "NOT_FOUND",
+            "VALIDATION ERROR",
+            "RESOURCE_EXHAUSTED",
+            "UNAVAILABLE",
+        )
+    )
+
+
 def normalize_error_message(text: str | None) -> str:
     if not text:
         return ""
@@ -64,7 +80,20 @@ def normalize_error_message(text: str | None) -> str:
             normalized = _normalize_error(candidate)
             if normalized != candidate:
                 return normalized
+    if _looks_like_system_error(raw):
+        return "Si e' verificato un errore. Riprova tra poco."
     return raw
+
+
+def error_to_user_message(text: str | None) -> str:
+    if not text:
+        return "Si e' verificato un errore. Riprova tra poco."
+    raw = str(text)
+    if "429" in raw or "RESOURCE_EXHAUSTED" in raw:
+        return "Hai inviato troppe richieste. Riprova tra poco."
+    if "503" in raw or "UNAVAILABLE" in raw:
+        return "Il servizio e' momentaneamente non disponibile. Riprova piu tardi."
+    return "Si e' verificato un errore. Riprova tra poco."
 
 
 def ensure_session_row(session_id: str, user_id: int, team_id: str, team_name: str | None) -> None:
@@ -256,6 +285,8 @@ def _build_messages(runs: list[dict], reasoning_lookup: dict[str, str] = None) -
         assistant_text = _normalize_error(str(run.get("content") or "").strip())
         if assistant_text:
             entry = {"role": "assistant", "content": assistant_text, "created_at": run.get("created_at") or 0}
+            if run.get("status"):
+                entry["status"] = run.get("status")
             reasoning = run.get("reasoning_content") or (reasoning_lookup or {}).get(run.get("run_id"))
             if reasoning:
                 entry["reasoning"] = _normalize_error(str(reasoning).strip())

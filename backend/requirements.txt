@@ -3,7 +3,6 @@ python-dotenv
 fastapi
 uvicorn[standard]
 requests
-# duckduckgo-search non serve
 chromadb
 mistralai
 groq
@@ -11,4 +10,3 @@ bcrypt
 google-genai
 ddgs
 sqlalchemy
-# openai non serve

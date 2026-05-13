@@ -5,7 +5,12 @@ from fastapi import APIRouter, HTTPException
 
 from agents.coordinator_agent import create_coordinator_agent
 from models.conversation_model import ChatRequest, ChatResponse, CancelRunRequest, CancelRunResponse
-from services.conversation import ensure_session_row, normalize_error_message, upsert_run_entry
+from services.conversation import (
+    ensure_session_row,
+    error_to_user_message,
+    normalize_error_message,
+    upsert_run_entry,
+)
 
 from agno.exceptions import InputCheckError
 from agno.run.agent import RunEvent
@@ -98,8 +103,27 @@ def chat(req: ChatRequest):
             with RUNS_LOCK:
                 ACTIVE_RUNS.pop(req.session_id, None)
 
-        response_text = normalize_error_message("".join(content_pieces).strip())
-        if timeout_reached:
+        response_text = "".join(content_pieces).strip()
+        if error_text and not timeout_reached:
+            if error_id or error_type:
+                guardrail_label = error_id or error_type
+                response_text = f"Richiesta bloccata.\nGuardrail: rilevato {guardrail_label}"
+            else:
+                response_text = error_to_user_message(error_text)
+            upsert_run_entry(
+                session_id=req.session_id,
+                user_id=req.user_id,
+                user_message=req.message,
+                assistant_message=response_text,
+                reasoning_message=reasoning_content,
+                run_id=run_id,
+                status="error",
+                error_type=error_id or error_type or "error",
+                team_id=team.id,
+                team_name=team.name,
+            )
+        elif timeout_reached:
+            response_text = normalize_error_message(response_text)
             if response_text:
                 response_text = (
                     f"{response_text}\n\n"
@@ -124,17 +148,7 @@ def chat(req: ChatRequest):
                 team_name=team.name,
             )
         elif not response_text:
-            if error_text:
-                response_text = normalize_error_message(error_text)
-                details = []
-                if error_id:
-                    details.append(f"Guardrail: {error_id}")
-                if error_type and error_type != error_id:
-                    details.append(f"Tipo: {error_type}")
-                if details:
-                    response_text = f"{response_text}\n\n" + " ".join(details)
-            else:
-                response_text = "Nessuna risposta disponibile. Riprova tra poco."
+            response_text = "Nessuna risposta disponibile. Riprova tra poco."
             upsert_run_entry(
                 session_id=req.session_id,
                 user_id=req.user_id,
@@ -143,11 +157,12 @@ def chat(req: ChatRequest):
                 reasoning_message=reasoning_content,
                 run_id=run_id,
                 status="error",
-                error_type=error_id or error_type or "empty",
+                error_type="empty",
                 team_id=team.id,
                 team_name=team.name,
             )
         else:
+            response_text = normalize_error_message(response_text)
             upsert_run_entry(
                 session_id=req.session_id,
                 user_id=req.user_id,
@@ -162,7 +177,7 @@ def chat(req: ChatRequest):
 
         return ChatResponse(response=response_text, reasoning=reasoning_content)
     except ValueError as exc:
-        response_text = normalize_error_message(str(exc)) or "Richiesta non valida."
+        response_text = error_to_user_message(str(exc))
         upsert_run_entry(
             session_id=req.session_id,
             user_id=req.user_id,
@@ -177,16 +192,12 @@ def chat(req: ChatRequest):
         )
         raise HTTPException(status_code=400, detail=str(exc))
     except InputCheckError as exc:
-        response_text = normalize_error_message(exc.message) or "Richiesta bloccata."
         guardrail_id = getattr(exc, "error_id", None)
         guardrail_type = getattr(exc, "error_type", None)
-        details = []
-        if guardrail_id:
-            details.append(f"Guardrail: {guardrail_id}")
-        if guardrail_type and guardrail_type != guardrail_id:
-            details.append(f"Tipo: {guardrail_type}")
-        if details:
-            response_text = f"{response_text}\n\n" + " ".join(details)
+        guardrail_label = guardrail_id or guardrail_type
+        response_text = "Richiesta bloccata."
+        if guardrail_label:
+            response_text = f"{response_text}\nGuardrail: rilevato {guardrail_label}"
         upsert_run_entry(
             session_id=req.session_id,
             user_id=req.user_id,
@@ -201,7 +212,7 @@ def chat(req: ChatRequest):
         )
         return ChatResponse(response=response_text, reasoning=None)
     except Exception as exc:
-        response_text = normalize_error_message(str(exc)) or "Si e' verificato un errore. Riprova tra poco."
+        response_text = error_to_user_message(str(exc))
         upsert_run_entry(
             session_id=req.session_id,
             user_id=req.user_id,

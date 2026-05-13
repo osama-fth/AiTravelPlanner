@@ -10,6 +10,7 @@ export interface MessageType {
 	role: 'user' | 'assistant';
 	content: string;
 	reasoning?: string | null;
+	status?: string | null;
 }
 
 interface ConversationsStore {

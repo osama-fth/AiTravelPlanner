@@ -115,7 +115,12 @@
 		{:else}
 			<div class="messages-list">
 				{#each storeConversation.messages as message}
-					<Message role={message.role} content={message.content} reasoning={message.reasoning} />
+					<Message
+						role={message.role}
+						content={message.content}
+						reasoning={message.reasoning}
+						status={message.status}
+					/>
 				{/each}
 
 				{#if storeConversation.loading}
