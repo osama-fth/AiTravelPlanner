@@ -226,6 +226,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             ),
             (
                 "[REASONING TOOLS]\n"
+                "- Non usare il tool think() per chiacchiere e domande semplice usale solo quando devi veramente ragionare"
                 "- Quando usi il tool think() devi includere SEMPRE gli argomenti: title, thought, action.\n"
                 "- Il campo thought e' obbligatorio: non ometterlo per evitare errori di validazione."
             ),
