@@ -40,7 +40,7 @@ from dotenv import load_dotenv
 # ---------------------------------------------------------------------------
 GEOCODING_API: str = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_API: str = "https://api.open-meteo.com/v1/forecast"
-CLIMATE_API: str = "https://climate-api.open-meteo.com/v1/climate"
+CLIMATE_API: str = "https://archive-api.open-meteo.com/v1/archive"
 MAX_FORECAST_DAYS: int = 16
 CLIMATE_REFERENCE_PERIOD: str = "1991-2020"
 
@@ -128,7 +128,6 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
                 "start_date": climate_start.isoformat(),
                 "end_date": climate_end.isoformat(),
                 "timezone": tz,
-                "models": "ERA5",
             }
             climate_resp = requests.get(CLIMATE_API, params=climate_params, timeout=10)
             climate_resp.raise_for_status()
@@ -310,6 +309,11 @@ def create_scout_agent() -> Agent:
             "- Elenca le opzioni una per una.\n"
             "- Specifica sempre la fonte (nome sito o 'Ricerca Web', non URL).\n"
             "- Nessun link URL nell'output finale. URL permessi solo come parametro per read_url."
+        ),
+        (
+            "[USO DEI TOOLS: WEB SEARCH E JINA READER]\n"
+            "1. WEB SEARCH: Formula query come parole chiave secche in inglese, non frasi umane. Per cercare medie climatiche usa query tipo: 'City Name historical climate average temperatures data'.\n"
+            "2. JINA READER (read_url): Quando usi Jina per leggere una pagina, DEVI estrarre il link esatto dai risultati web e passare ESATTAMENTE l'URL pulito (es. 'https://www.example.com/page'). Non includere mai testo extra, markdown o spazi nel parametro URL, altrimenti la lettura fallirà miseramente."
         ),
         (
             "[STYLE]\n"

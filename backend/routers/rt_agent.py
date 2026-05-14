@@ -100,13 +100,19 @@ def _build_response(raw_content, reasoning, timed_out, error_info):
     if error_info and error_info.get("cancelled"):
         return "Operazione annullata. Se vuoi, puoi riprovare.", "cancelled", "cancelled"
 
-    if error_info and not timed_out:
-        label = error_info.get("id") or error_info.get("type")
-        text = f"Richiesta bloccata.\nGuardrail: rilevato {label}" if label else error_to_user_message(error_info["text"])
-        return text, "error", label or "error"
-
     content = normalize_error_message(raw_content)
 
+    if error_info and not timed_out:
+        label = error_info.get("id") or error_info.get("type")
+        
+        if label:
+            text = f"Richiesta bloccata.\nGuardrail: rilevato {label}"
+            return text, "error", label
+            
+        elif not content:
+            text = error_to_user_message(error_info["text"])
+            return text, "error", "error"
+            
     if timed_out:
         suffix = (
             f"{content}\n\n" if content else ""

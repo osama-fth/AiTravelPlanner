@@ -41,12 +41,13 @@ agno_storage = SqliteDb(
 SMTP_HOST: str = "smtp.gmail.com"
 SMTP_PORT: int = 465  # SSL
 
-
 @tool(
     name="invia_email",
     description=(
         "Invia un'email di riepilogo del viaggio al destinatario specificato. "
         "Usa SMTP Gmail con App Password. "
+        "IMPORTANTE: Il parametro 'corpo' deve essere formattato esclusivamente usando tag HTML "
+        "(es. <h3>, <ul>, <li>, <strong>, <br>). NON passare markdown (niente asterischi o hashtag). "
         "NON chiamare questo tool senza aver prima ricevuto conferma testuale esplicita dall'utente."
     ),
     show_result=True,
@@ -58,8 +59,7 @@ def invia_email(
     corpo: str,
 ) -> str:
     """
-    Invia un'email tramite SMTP Gmail con App Password.
-    Restituisce l'esito che il Coordinator comunicherà all'utente.
+    Invia un'email tramite SMTP Gmail inserendo il contenuto in un template HTML.
     """
     email_address = os.getenv("EMAIL_ADDRESS")
     email_app_password = os.getenv("EMAIL_APP_PASSWORD")
@@ -70,12 +70,52 @@ def invia_email(
             "Impossibile procedere con l'invio dell'email."
         )
 
+    # Definiamo il template HTML con CSS inline per massima compatibilità
+    html_template = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta charset="utf-8">
+    <style>
+        body {{ font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #333333; line-height: 1.6; margin: 0; padding: 0; background-color: #f4f7f6; }}
+        .email-container {{ max-width: 600px; margin: 20px auto; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }}
+        .header {{ background-color: #2c3e50; color: #ffffff; padding: 20px; text-align: center; }}
+        .header h1 {{ margin: 0; font-size: 24px; letter-spacing: 1px; }}
+        .content {{ padding: 30px; }}
+        .content h2, .content h3 {{ color: #2c3e50; border-bottom: 2px solid #ecf0f1; padding-bottom: 5px; margin-top: 25px; }}
+        .content ul {{ padding-left: 20px; }}
+        .content li {{ margin-bottom: 10px; }}
+        .footer {{ background-color: #ecf0f1; color: #7f8c8d; text-align: center; padding: 15px; font-size: 12px; }}
+    </style>
+    </head>
+    <body>
+        <div class="email-container">
+            <div class="header">
+                <h1>✈️ AiTravelPlanner</h1>
+            </div>
+            <div class="content">
+                {corpo}
+            </div>
+            <div class="footer">
+                <p>Questo è un riepilogo automatico generato dal tuo assistente di viaggio AI.</p>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+
     try:
         msg = MIMEMultipart("alternative")
         msg["From"] = email_address
         msg["To"] = destinatario
         msg["Subject"] = oggetto
-        msg.attach(MIMEText(corpo, "plain", "utf-8"))
+
+        # Creiamo una versione testuale di base (fallback) rimuovendo i tag principali
+        testo_pulito = corpo.replace("<br>", "\n").replace("<strong>", "").replace("</strong>", "")
+        
+        # Alleghiamo sia il fallback testuale che l'HTML formattato
+        msg.attach(MIMEText(testo_pulito, "plain", "utf-8"))
+        msg.attach(MIMEText(html_template, "html", "utf-8"))
 
         with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=30) as server:
             server.login(email_address, email_app_password)
@@ -88,9 +128,7 @@ def invia_email(
         )
 
     except smtplib.SMTPAuthenticationError:
-        return (
-            "Autenticazione SMTP fallita. Verifica credenziali e App Password Gmail."
-        )
+        return "Autenticazione SMTP fallita. Verifica credenziali e App Password Gmail."
     except Exception as exc:
         return f"Errore imprevisto durante l'invio: {exc}"
 
@@ -178,10 +216,11 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "Riprova tra qualche istante.'\n"
                 "Non mostrare mai codici di errore tecnici (429, 503, ecc.) all'utente.\n"
                 "\n"
-                "INVIO EMAIL (HITL):\n"
-                "Prima di chiamare il tool 'invia_email', mostra all'utente un'anteprima completa "
+               "INVIO EMAIL (HITL):\n"
+                "Prima di chiamare il tool 'invia_email', mostra all'utente un'anteprima completa in markdown"
                 "del contenuto e chiedi: 'Confermo l'invio a [indirizzo]?'\n"
                 "Procedi SOLO se l'utente risponde esplicitamente in modo affermativo.\n"
+                "IMPORTANTE: Quando chiami il tool 'invia_email', compila il parametro 'corpo' formattandolo ESCLUSIVAMENTE con tag HTML (es. <h3>, <ul>, <li>, <strong>, <br>). NON USARE MAI il markdown (* o ##) nel parametro 'corpo', altrimenti l'email si romperà.\n"
                 "L'email deve contenere gli stessi dati dettagliati mostrati in chat "
                 "(comprese eventuali avvertenze sulle stime dei voli), senza sintesi.\n"
                 "\n"
@@ -245,7 +284,9 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             session_id=session_id,
             user_id=str(user_id),
             add_history_to_context=True,
-            num_history_runs=10,
+            num_history_runs=5,
+            add_session_summary_to_context=True,
+            enable_session_summaries=True,
             share_member_interactions=True,
             markdown=True,
             show_members_responses=True,
