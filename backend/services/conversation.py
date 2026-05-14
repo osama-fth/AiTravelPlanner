@@ -75,7 +75,6 @@ def normalize_error_message(text: str | None) -> str:
     if match:
         return match
 
-    # Prova a estrarre un JSON embedded
     start, end = raw.find("{"), raw.rfind("}")
     if start != -1 and end > start:
         candidate = raw[start:end + 1]
