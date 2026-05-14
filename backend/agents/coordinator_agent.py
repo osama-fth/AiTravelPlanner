@@ -70,7 +70,6 @@ def invia_email(
             "Impossibile procedere con l'invio dell'email."
         )
 
-    # Definiamo il template HTML con CSS inline per massima compatibilità
     html_template = f"""
     <!DOCTYPE html>
     <html>
@@ -110,10 +109,8 @@ def invia_email(
         msg["To"] = destinatario
         msg["Subject"] = oggetto
 
-        # Creiamo una versione testuale di base (fallback) rimuovendo i tag principali
         testo_pulito = corpo.replace("<br>", "\n").replace("<strong>", "").replace("</strong>", "")
         
-        # Alleghiamo sia il fallback testuale che l'HTML formattato
         msg.attach(MIMEText(testo_pulito, "plain", "utf-8"))
         msg.attach(MIMEText(html_template, "html", "utf-8"))
 
@@ -147,7 +144,6 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
 
         coordinator_model_id = os.getenv("COORDINATOR_MODEL", "")
 
-        # Lo Scout non ha memoria di sessione: ogni delegazione è indipendente.
         scout = create_scout_agent()
 
         oggi = date.today()
