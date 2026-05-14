@@ -22,7 +22,7 @@ interface ConversationsStore {
 	abortController: AbortController | null;
 	fetchSessions(userId: number): Promise<boolean>;
 	fetchHistory(userId: number, sessionId: string): Promise<boolean>;
-	setTitolo(sessionId: string, titolo: string): Promise<boolean>;
+	fetchSessionName(sessionId: string): Promise<string | null>;
 	sendMessage(
 		userId: number,
 		sessionId: string,
@@ -76,19 +76,18 @@ export const storeConversation: ConversationsStore = $state({
 		}
 	},
 
-	async setTitolo(sessionId: string, titolo: string): Promise<boolean> {
-		try {
-			const response = await fetch(baseUrl + '/AiTravelPlanner/conversation/sessions/titolo', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ session_id: sessionId, titolo })
-			});
-			return response.ok;
-		} catch (error) {
-			console.error('setTitolo error:', error);
-			return false;
-		}
-	},
+	async fetchSessionName(sessionId: string): Promise<string | null> {
+    try {
+        const response = await fetch(baseUrl + `/AiTravelPlanner/agent/session-name/${sessionId}`);
+        if (response.ok) {
+            const data = await response.json();
+            return data.name ?? null;
+        }
+        return null;
+    } catch {
+        return null;
+    }
+},
 
 	async sendMessage(
 		userId: number,

@@ -4,6 +4,8 @@ import json
 import time
 import uuid
 
+from agents.coordinator_agent import create_coordinator_agent
+
 DB_CONVERSATIONS_PATH = os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db")
 
 # ---------------------------------------------------------------------------
@@ -294,31 +296,18 @@ def get_sessioni_utente(user_id: int) -> list[dict]:
         if not conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='agent_sessions'").fetchone():
             return []
         rows = conn.execute(
-            """SELECT session_id, MIN(created_at) as data, metadata
+            """SELECT session_id, MIN(created_at) as data
                FROM agent_sessions WHERE user_id = ?
                GROUP BY session_id ORDER BY data DESC""",
             (str(user_id),),
         ).fetchall()
 
     risultati = []
-    for session_id, data, metadata_raw in rows:
-        titolo = session_id
-        if metadata_raw:
-            try:
-                titolo = json.loads(json.loads(metadata_raw)).get("titolo", session_id)
-            except (json.JSONDecodeError, TypeError):
-                pass
-        risultati.append({"session_id": session_id, "titolo": titolo, "data": str(data)})
+    for session_id, data in rows:
+        team = create_coordinator_agent(user_id=user_id,session_id=session_id)
+        name = team.get_session_name(session_id=session_id)        
+        risultati.append({"session_id": session_id, "titolo": name, "data": str(data)})
     return risultati
-
-
-def set_titolo_sessione(session_id: str, titolo: str) -> None:
-    with _connect() as conn:
-        conn.execute(
-            "UPDATE agent_sessions SET metadata = ? WHERE session_id = ?",
-            (_serialize({"titolo": titolo[:60]}), session_id),
-        )
-
 
 def delete_session_from_db(session_id: str) -> bool:
     with _connect() as conn:

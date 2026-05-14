@@ -138,6 +138,12 @@ def chat(req: ChatRequest):
 
         _save_run(req.session_id, req.user_id, req.message, response_text, reasoning, run_id, team, status, error_type)
 
+        if status not in ("cancelled", "error", "timeout"):
+            try:
+                team.set_session_name(session_id=req.session_id, autogenerate=True)
+            except Exception:
+                pass
+
         if status == "cancelled":
             return ChatResponse(response=response_text)
         return ChatResponse(response=response_text, reasoning=reasoning)

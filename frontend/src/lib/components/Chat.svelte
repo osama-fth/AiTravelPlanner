@@ -10,8 +10,8 @@
 	interface Props {
 		titolo: string;
 	}
-
-	const { titolo }: Props = $props();
+	const { titolo: titoloIniziale }: Props = $props();
+	let titolo = $derived(titoloIniziale);
 
 	let inputValue = $state('');
 	let chatContainer: HTMLDivElement;
@@ -33,18 +33,24 @@
 
 		const userId = storeLoggedUser.user.id_utente!;
 		const sessionId = storeConversation.currentSessionId;
+		const isFirst = storeConversation.nuovaChat;
 
-		// Aggiunge messaggio utente subito
 		storeConversation.messages.push({ role: 'user', content: message });
 		inputValue = '';
 
-		// Invia al backend
+		// Titolo provvisorio immediato (testo utente troncato)
+		if (isFirst) {
+			titolo = message.length > 60 ? message.slice(0, 57) + '...' : message;
+		}
+
 		await storeConversation.sendMessage(userId, sessionId, message);
 		await scrollToBottom();
 
-		// Aggiorna titolo solo al primo messaggio
-		if (storeConversation.nuovaChat) {
-			await storeConversation.setTitolo(sessionId, message);
+		if (isFirst) {
+			// Titolo definitivo dall'LLM
+			const llmName = await storeConversation.fetchSessionName(sessionId);
+			if (llmName) titolo = llmName;
+
 			await storeConversation.fetchSessions(userId);
 			storeConversation.nuovaChat = false;
 		}
