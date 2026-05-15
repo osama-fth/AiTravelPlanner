@@ -141,15 +141,14 @@ def get_chat_history(session_id: str) -> list:
         if not run.get("team_id") or run.get("agent_id"):
             continue
 
-        user_text = str(run.get("input", {}).get("input_content") or "").strip()
-        if user_text:
-            messages.append({"role": "user", "content": user_text})
-
         assistant_text = str(run.get("content") or "").strip()
         if not assistant_text:
             continue
 
         if looks_like_guardrail(assistant_text):
+            user_text = str(run.get("input", {}).get("input_content") or "").strip()
+            if user_text:
+                messages.append({"role": "user", "content": user_text})
             humanized, status = classify_run_content(assistant_text)
             entry: dict[str, Any] = {
                 "role": "assistant",
@@ -157,6 +156,12 @@ def get_chat_history(session_id: str) -> list:
                 "status": status,  # 'blocked'
             }
         else:
+            status_raw = str(run.get("status") or "ok").strip().lower()
+            if status_raw in {"error", "timeout"}:
+                continue
+            user_text = str(run.get("input", {}).get("input_content") or "").strip()
+            if user_text:
+                messages.append({"role": "user", "content": user_text})
             entry = {
                 "role": "assistant",
                 "content": assistant_text,

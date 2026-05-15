@@ -213,7 +213,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "Non mostrare mai codici di errore tecnici (429, 503, ecc.) all'utente.\n"
                 "\n"
                "INVIO EMAIL (HITL):\n"
-                "Prima di chiamare il tool 'invia_email', mostra all'utente un'anteprima completa in markdown"
+                "Prima di chiamare il tool 'invia_email', mostra all'utente un'anteprima completa in markdown non in html"
                 "del contenuto e chiedi: 'Confermo l'invio a [indirizzo]?'\n"
                 "Procedi SOLO se l'utente risponde esplicitamente in modo affermativo.\n"
                 "IMPORTANTE: Quando chiami il tool 'invia_email', compila il parametro 'corpo' formattandolo ESCLUSIVAMENTE con tag HTML (es. <h3>, <ul>, <li>, <strong>, <br>). NON USARE MAI il markdown (* o ##) nel parametro 'corpo', altrimenti l'email si romperà.\n"
@@ -266,7 +266,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             name="AiTravelPlanner Team",
             id="travel-team",
             mode=TeamMode.coordinate,
-            model=Gemini(id=coordinator_model_id, api_key=google_api_key),
+            model=Gemini(id=coordinator_model_id, api_key=google_api_key, cache_response=True),
             members=[scout],
             tools=[
                 ReasoningTools(
@@ -289,6 +289,8 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             show_members_responses=True,
             debug_mode=True,
             pre_hooks=[prompt_injection_guardrail(), pii_guardrail()],
+            retries=3,
+            delay_between_retries=1;
         )
 
         return travel_team

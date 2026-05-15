@@ -357,7 +357,7 @@ def create_scout_agent() -> Agent:
         id="scout-agent",
         name="Booking & Service Scout",
         role="Agente specializzato in ricerca web profonda e scraping di dati di viaggio reali.",
-        model=Gemini(id=model_id, api_key=google_api_key),
+        model=Gemini(id=model_id, api_key=google_api_key, cache_response=True),
         tools=[
             web_search,
             jina_reader,
@@ -369,6 +369,8 @@ def create_scout_agent() -> Agent:
         tool_call_limit=20,
         debug_mode=True,
         add_history_to_context=False,
+        retries=3,
+        delay_between_retries=1;
     )
 
     return scout
