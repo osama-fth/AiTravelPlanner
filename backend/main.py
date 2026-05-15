@@ -8,11 +8,11 @@ from routers.rt_auth import router as auth_router
 from routers.rt_conversation import router as conv_router
 from routers.rt_agent import router as agent_router
 from routers.rt_rag import router as rag_router
-from helpers.db import init_all_dbs
+from helpers.db import init_db
 
 app = FastAPI(title="AiTravelPlanner API")
 
-init_all_dbs()
+init_db()
 
 app.add_middleware(
     CORSMiddleware,

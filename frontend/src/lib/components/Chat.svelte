@@ -2,7 +2,7 @@
 	import { tick } from 'svelte';
 	import Message from '$lib/components/Message.svelte';
 	import { storeLoggedUser } from '$lib/store/storeUser.svelte';
-	import { storeConversation } from '$lib/store/storeConversation.svelte';
+	import { storeConversation, PERSISTED_STATUSES } from '$lib/store/storeConversation.svelte';
 	import SendIcon from './icons/SendIcon.svelte';
 	import StopIcon from './icons/StopIcon.svelte';
 	import PlaneIcon from './icons/PlaneIcon.svelte';
@@ -35,6 +35,7 @@
 		const sessionId = storeConversation.currentSessionId;
 		const isFirst = storeConversation.nuovaChat;
 
+		// messaggio utente: sempre visibile in chat
 		storeConversation.messages.push({ role: 'user', content: message });
 		inputValue = '';
 
@@ -43,11 +44,23 @@
 			titolo = message.length > 60 ? message.slice(0, 57) + '...' : message;
 		}
 
-		await storeConversation.sendMessage(userId, sessionId, message);
-		await scrollToBottom();
+		const result = await storeConversation.sendMessage(userId, sessionId, message);
 
-		if (isFirst) {
-			// Titolo definitivo dall'LLM
+		if (result) {
+			storeConversation.messages.push({
+				role: 'assistant',
+				content: result.response,
+				reasoning: result.reasoning ?? null,
+				status: result.status ?? 'ok'
+			});
+		}
+
+		// Considero la sessione "esistente" su DB solo se la run è stata persistita
+		// (ok dal modello oppure blocked dal guardrail e salvata manualmente).
+		const isPersisted = !!result && PERSISTED_STATUSES.has(result.status ?? '');
+
+		if (isFirst && isPersisted) {
+			// Titolo definitivo dall'LLM (lo legge dal DB)
 			const llmName = await storeConversation.fetchSessionName(sessionId);
 			if (llmName) titolo = llmName;
 
@@ -55,7 +68,11 @@
 			storeConversation.nuovaChat = false;
 		}
 
-		await storeConversation.fetchHistory(userId, sessionId);
+		// Se invece il primo messaggio ha generato un errore tecnico/timeout/cancel,
+		// non flippiamo nuovaChat: l'utente al refresh non vedrà nulla (coerente),
+		// e in questa stessa pagina può riprovare. Se vuole "abbandonare" il
+		// messaggio user effimero, basta cliccare "Nuova chat".
+
 		cancelRequested = false;
 		await scrollToBottom();
 	}
@@ -66,7 +83,6 @@
 		const userId = storeLoggedUser.user.id_utente!;
 		const sessionId = storeConversation.currentSessionId;
 		await storeConversation.cancelRun(userId, sessionId);
-		await storeConversation.fetchHistory(userId, sessionId);
 		cancelRequested = false;
 		showToast('La richiesta è stata interrotta.');
 	}
