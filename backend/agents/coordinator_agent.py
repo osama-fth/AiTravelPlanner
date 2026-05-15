@@ -290,7 +290,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             debug_mode=True,
             pre_hooks=[prompt_injection_guardrail(), pii_guardrail()],
             retries=3,
-            delay_between_retries=1;
+            delay_between_retries=1,
         )
 
         return travel_team
