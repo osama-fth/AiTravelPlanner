@@ -5,7 +5,8 @@ Architettura:
   - Voli & Hotel:
       Stadio 1: WebSearchTools  → trova URL rilevanti (backend: brave)
       Stadio 2: JinaReaderTools → scrape delle pagine per estrarre dati reali
-  - Attività/POI:  WebSearchTools → snippet sufficienti per cose da fare/visitare
+    - Attività/POI:  WebSearchTools → trova URL rilevanti
+                                    JinaReaderTools → leggi pagine per dettagli utili
   - Meteo:         Open-Meteo (Geocoding + Forecast gratuito, tool custom)
 
 Team Integration:
@@ -271,38 +272,47 @@ def create_scout_agent() -> Agent:
             "Non aggiungere mai sezioni non richieste.\n"
             "\n"
             "PROCESSO OBBLIGATORIO PER VOLI:\n"
-            "1. Cerca con web_search usando query brevi e dirette (3-5 parole). Esempi:\n"
-            "   'flights Rome Munich May 20'\n"
-            "   'Ryanair Rome Munich'\n"
-            "   'Momondo voli Roma Monaco maggio'\n"
+            "1. Cerca con web_search usando ESCLUSIVAMENTE operatori di ricerca avanzati (site:). "
+            "   È SEVERAMENTE VIETATO usare parole commerciali come 'flights', 'voli', 'cheap', 'tickets'. "
+            "   Esempi di query corrette (massimo 5 parole):\n"
+            "   'site:ryanair.com Rome Munich May'\n"
+            "   'site:easyjet.com Rome Munich schedule'\n"
+            "   'site:momondo.com Rome Munich timetable'\n"
             "2. SITI DA PRIVILEGIARE con Jina (leggibili, pochi anti-bot):\n"
+            "   - Siti diretti delle compagnie aeree (ryanair.com, easyjet.com, wizzair.com, ecc.)\n"
             "   - Momondo (momondo.com / momondo.it)\n"
             "   - Aviasales / JetRadar\n"
-            "   - Siti diretti delle compagnie (ryanair.com, easyjet.com, wizzair.com, ecc.).\n"
-            "3. SITI DA EVITARE con Jina (anti-bot, dati JS asincroni, falliscono sempre):\n"
+            "3. SITI DA EVITARE ASSOLUTAMENTE (anti-bot aggressivi che generano timeout):\n"
             "   - Skyscanner, Google Flights, Kayak, Expedia.\n"
-            "4. Usa Jina su 3-4 link mirati scelti tra quelli scraping-friendly.\n"
+            "4. Usa Jina su 3-4 link mirati estratti dai risultati web.\n"
             "   Leggi il contenuto completo della pagina ed estrai: vettore, orario, prezzo, scalo.\n"
             "5. FALLBACK STIME (MOLTO IMPORTANTE): I siti di voli bloccano spesso lo scraping. "
             "Se dopo alcuni tentativi Jina non riesce a estrarre i prezzi esatti o va in timeout, NON fermarti e non fallire. "
-            "Usa web_search per cercare informazioni generiche sui costi (es. 'average price flight Rome to Munich in May', 'durata volo Roma Monaco'). "
-            "Estrai dai risultati di ricerca una STIMA del prezzo medio, un RANGE di costo o un orario tipico. "
+            "Usa web_search per cercare informazioni generiche aggirando i bot (es. 'Rome Munich route duration price forum' o 'Rome Munich typical flight cost'). "
+            "Estrai dai risultati o dagli snippet una STIMA del prezzo medio, un RANGE di costo o un orario tipico. "
             "Se usi questo fallback, devi OBBLIGATORIAMENTE aggiungere la dicitura '[STIMA]' ai dati.\n"
             "6. Non fare controlli incrociati tra siti diversi per verificare lo stesso prezzo.\n"
             "7. Se e solo se anche le ricerche per le stime generiche falliscono del tutto, scrivi:\n"
             "   'Dato non rilevato: impossibile recuperare dati o stime per questa rotta.'\n"
             "\n"
             "PROCESSO OBBLIGATORIO PER HOTEL:\n"
-            "1. Query breve: 'hotels Barcelona June 5' oppure 'Booking Barcelona hotel'\n"
+            "1. Cerca con web_search usando operatori mirati. VIETATO cercare frasi come 'hotels Barcelona' o 'best hotels'.\n"
+            "   Esempi di query corrette:\n"
+            "   'site:booking.com Barcelona accommodation'\n"
+            "   'site:hostelworld.com Barcelona dorm'\n"
             "2. Siti leggibili con Jina: booking.com (scheda singola hotel), hotels.com,\n"
             "   hostelworld.com (per ostelli), airbnb (solo listing statici).\n"
-            "   Evita pagine di lista risultati dinamiche: usa Jina sulla scheda di un hotel specifico.\n"
+            "   Evita pagine di lista risultati dinamiche: usa Jina SOLO sulla scheda di un hotel specifico.\n"
             "3. Estrai: nome hotel, prezzo per notte, tipo camera, politica cancellazione, fonte.\n"
-            "4. Elenca 3-5 opzioni, una per una. Anche qui, se i dati esatti sono bloccati, procedi con il fallback sulle STIME dei costi medi per quella zona.\n"
+            "4. Elenca 4-5 opzioni, una per una. Anche qui, se i dati esatti sono bloccati, procedi con il fallback sulle STIME dei costi medi per quella zona.\n"
             "\n"
-            "PROCESSO PER METEO E ATTIVITÀ:\n"
-            "- Meteo: chiama direttamente get_city_weather con la città in inglese.\n"
-            "- Attività: una sola web_search ('Barcelona attractions'). Gli snippet sono sufficienti.\n"
+            "PROCESSO PER METEO E ATTIVITA:\n"
+            "- Meteo: chiama direttamente get_city_weather con la citta in inglese.\n"
+            "- Attivita: usa web_search con query semplici (3-5 parole), senza frasi lunghe. Preferisci 3 parole.\n"
+            "  Esempi validi: 'Rovaniemi attractions', 'Rovaniemi things to do', 'Rovaniemi sightseeing'.\n"
+            "  Evita query con 'best', 'in summer', 'guide', 'top 10'.\n"
+            "  Usa JinaReader read_url su 2-3 pagine ed estrai 4-6 attivita con breve descrizione.\n"
+            "  Se Jina fallisce o le pagine non sono leggibili, usa gli snippet della web_search come fallback.\n"
             "\n"
             "REGOLE GENERALI:\n"
             "- ZERO INVENZIONI: usa dati esatti o stime recuperate dal web. Mai inventare dal nulla.\n"
@@ -312,7 +322,7 @@ def create_scout_agent() -> Agent:
         ),
         (
             "[USO DEI TOOLS: WEB SEARCH E JINA READER]\n"
-            "1. WEB SEARCH: Formula query come parole chiave secche in inglese, non frasi umane. Per cercare medie climatiche usa query tipo: 'City Name historical climate average temperatures data'.\n"
+            "1. WEB SEARCH: Formula query come parole chiave secche in inglese (3-5 parole), non frasi umane. Massimo 5 parole. Se superi 5, accorcia.\n"
             "2. JINA READER (read_url): Quando usi Jina per leggere una pagina, DEVI estrarre il link esatto dai risultati web e passare ESATTAMENTE l'URL pulito (es. 'https://www.example.com/page'). Non includere mai testo extra, markdown o spazi nel parametro URL, altrimenti la lettura fallirà miseramente."
         ),
         (
@@ -357,7 +367,12 @@ def create_scout_agent() -> Agent:
         id="scout-agent",
         name="Booking & Service Scout",
         role="Agente specializzato in ricerca web profonda e scraping di dati di viaggio reali.",
-        model=Gemini(id=model_id, api_key=google_api_key, cache_response=True),
+        model=Gemini(
+            id=model_id, 
+            api_key=google_api_key, 
+            cache_response=True,
+            cache_ttl=3600,
+            cache_dir=os.getenv("CACHE_SCOUT_PATH", "data/cache/scout")),
         tools=[
             web_search,
             jina_reader,
@@ -368,9 +383,10 @@ def create_scout_agent() -> Agent:
         tool_choice="auto",
         tool_call_limit=20,
         debug_mode=True,
-        add_history_to_context=False,
-        retries=3,
+        retries=1,
         delay_between_retries=1,
+        cache_session=True,
+        add_history_to_context=True
     )
 
     return scout

@@ -41,6 +41,31 @@ agno_storage = SqliteDb(
 SMTP_HOST: str = "smtp.gmail.com"
 SMTP_PORT: int = 465  # SSL
 
+REASONING_FEW_SHOT = """
+### Esempio Think (usa sempre tutti i parametri)
+
+```tool_call
+think(
+    title="Pianifica delega",
+    thought="Devo raccogliere i dati minimi e poi delegare allo Scout.",
+    action="Chiedere citta di partenza e date.",
+    confidence=0.9
+)
+```
+
+### Esempio Analyze (usa sempre tutti i parametri)
+
+```tool_call
+analyze(
+    title="Valuta risposta",
+    result="Ho ottenuto citta e date.",
+    analysis="Posso procedere con la delega allo Scout.",
+    next_action="continue",
+    confidence=0.9
+)
+```
+"""
+
 @tool(
     name="invia_email",
     description=(
@@ -225,15 +250,9 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "l'utente verso il tema viaggio."
             ),
             (
-                "[REASONING TOOLS]\n"
-                "- Non usare il tool think() per chiacchiere e domande semplice usale solo quando devi veramente ragionare"
-                "- Quando usi il tool think() devi includere SEMPRE gli argomenti: title, thought, action.\n"
-                "- Il campo thought e' obbligatorio: non ometterlo per evitare errori di validazione."
-            ),
-            (
                 "[STYLE]\n"
                 "- Usa intestazioni markdown (##) e liste puntate per organizzare i risultati.\n"
-                "- Sezioni standard: ✈️ Voli, 🏨 Hotel, 🌤️ Meteo, 🎯 Attività.\n"
+                "- Sezioni standard: ✈️ Voli, 🏨 Hotel, 🌤️ Meteo, 🎯 Attività e altro.\n"
                 "- Evidenzia le cifre esatte o i range in grassetto (es. **49,99 EUR** o **50 - 80 EUR**).\n"
                 "- Formato standard per ogni voce: Servizio | Cifra/Range | Fonte.\n"
                 "- DIVIETO ASSOLUTO: non generare link URL cliccabili nel formato [testo](http...). "
@@ -266,13 +285,20 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             name="AiTravelPlanner Team",
             id="travel-team",
             mode=TeamMode.coordinate,
-            model=Gemini(id=coordinator_model_id, api_key=google_api_key, cache_response=True),
+            model=Gemini(
+                id=coordinator_model_id, 
+                api_key=google_api_key, 
+                cache_response=True,
+                cache_ttl=3600,
+                cache_dir=os.getenv("CACHE_COORDINATOR_PATH", "data/cache/coordinator")),
             members=[scout],
             tools=[
                 ReasoningTools(
                     enable_think=True,
                     enable_analyze=True,
                     add_instructions=True,
+                    add_few_shot=True,
+                    few_shot_examples=REASONING_FEW_SHOT,
                 ),
                 invia_email,
             ],
@@ -280,6 +306,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             db=agno_storage,
             session_id=session_id,
             user_id=str(user_id),
+            delegate_to_all_members=True,
             add_history_to_context=True,
             num_history_runs=5,
             add_session_summary_to_context=True,
@@ -289,8 +316,9 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             show_members_responses=True,
             debug_mode=True,
             pre_hooks=[prompt_injection_guardrail(), pii_guardrail()],
-            retries=3,
+            retries=1,
             delay_between_retries=1,
+            cache_session=True,
         )
 
         return travel_team

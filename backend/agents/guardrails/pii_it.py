@@ -9,7 +9,10 @@ from agno.guardrails import PIIDetectionGuardrail
 DEFAULT_CUSTOM_PATTERNS: Dict[str, Pattern[str]] = {
     "Codice Fiscale": re.compile(r"\b[A-Z]{6}\d{2}[A-Z]\d{2}[A-Z]\d{3}[A-Z]\b", re.IGNORECASE),
     "Partita IVA": re.compile(r"\b\d{11}\b"),
-    "IBAN IT": re.compile(r"\bIT\d{2}[A-Z]\d{10}[A-Z0-9]{12}\b", re.IGNORECASE),
+    "IBAN Intl": re.compile(
+        r"\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{4}){3,7}[A-Z0-9]{0,4}\b",
+        re.IGNORECASE,
+    ),
 }
 
 
