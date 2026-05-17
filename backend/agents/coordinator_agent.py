@@ -317,6 +317,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             retries=2,
             delay_between_retries=1,
             cache_session=True,
+            add_session_summary_to_context=True,
         )
 
         return travel_team

@@ -377,7 +377,6 @@ def create_scout_agent() -> Agent:
         retries=1,
         delay_between_retries=1,
         cache_session=True,
-        add_history_to_context=True
     )
 
     return scout

@@ -17,6 +17,7 @@ import time
 from fastapi import APIRouter, HTTPException
 
 from agents.coordinator_agent import create_coordinator_agent
+from helpers.session_summary_manager import CustomSessionSummaryManager
 from models.conversation_model import (
     CancelRunRequest,
     CancelRunResponse,
@@ -37,6 +38,7 @@ router = APIRouter(prefix="/agent")
 RUNS_LOCK = threading.Lock()
 ACTIVE_RUNS: dict[str, dict] = {}
 RUN_TIMEOUT_SECONDS = 120
+SESSION_SUMMARY_MANAGER = CustomSessionSummaryManager(every_n_runs=5)
 
 
 # ---------------------------------------------------------------------------
@@ -139,9 +141,9 @@ def chat(req: ChatRequest):
     if not response_text:
         return ChatResponse(response=GENERIC_ERROR, status="empty")
 
-    # 4. OK: rigenero il titolo della sessione e ritorno
+    # 4. OK: summary+rename ogni 5 run in background e ritorno
     try:
-        team.set_session_name(session_id=req.session_id, autogenerate=True)
+        SESSION_SUMMARY_MANAGER.schedule_if_needed(team=team, session_id=req.session_id)
     except Exception:
         pass
 
