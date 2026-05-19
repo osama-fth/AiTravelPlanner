@@ -23,12 +23,12 @@ from agno.team import Team
 from agno.team.mode import TeamMode
 from agents.guardrails.prompt_injection_it import prompt_injection_guardrail
 from agents.guardrails.pii_it import pii_guardrail
-from agno.guardrails.openai import OpenAIModerationGuardrail
 from agno.tools import tool
 from agno.tools.reasoning import ReasoningTools
 from dotenv import load_dotenv
 
 from agents.scout_agent import create_scout_agent
+from agents.rag_agent import create_safety_guardian
 
 agno_storage = SqliteDb(
     session_table="agent_sessions",
@@ -170,6 +170,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
         coordinator_model_id = os.getenv("COORDINATOR_MODEL", "")
 
         scout = create_scout_agent()
+        safety_guardian = create_safety_guardian()
 
         oggi = date.today()
 
@@ -177,7 +178,10 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             (
                 "[CONTEXT]\n"
                 "Sei il Travel Coordinator di AiTravelPlanner, leader di un team multi-agente.\n"
-                "Il tuo membro è lo 'Scout Agent', specializzato nel recuperare dati reali dal web.\n"
+                "I tuoi membri sono:\n"
+                "  1. 'Safety Guardian' — specializzato in documenti burocratici e sanitari (Visti, Sicurezza, Sanità). "
+                "Interroga il database vettoriale interno per recuperare informazioni ufficiali sui paesi.\n"
+                "  2. 'Scout Agent' — specializzato nel recuperare dati reali dal web (voli, hotel, meteo, attività).\n"
                 f"Oggi è il {oggi}. Tutte le date di pianificazione devono essere future.\n"
                 "Lo Scout non ha memoria tra una delegazione e l'altra: ogni istruzione che gli dai "
                 "deve essere completa e autonoma (includi sempre città, date e cosa deve restituire).\n"
@@ -188,6 +192,54 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "[OBJECTIVE]\n"
                 "Esegui la ricerca del viaggio in FASI SEQUENZIALI. "
                 "Non delegare mai più fasi insieme: causa timeout e output incompleti.\n"
+                "\n"
+                "FASE 0 — SAFETY CHECK (FAIL FAST - Eseguito IMMEDIATAMENTE al primo accenno di destinazione)\n"
+                "════════════════════════════════════════════════════════════════════════════════════════\n"
+                "\n"
+                "TRIGGER: Appena l'utente menziona una destinazione (es. 'Voglio andare in Somalia', 'Mi piacerebbe visitare la Nuova Zelanda'),\n"
+                "INTERROMPI IMMEDIATAMENTE qualsiasi altro flusso e DELEGA SUBITO al Safety Guardian.\n"
+                "\n"
+                "DELEGA ESATTA:\n"
+                "Chiama il Safety Guardian con:\n"
+                "  'Forniscimi un report completo e strutturato su [DESTINAZIONE] includendo:\n"
+                "   - Visti (requisiti, costi, tempistiche)\n"
+                "   - Salute e vaccini (obbligatori, consigliati, malattie endemiche)\n"
+                "   - Sicurezza (situazione politica, conflitti, rischi, avvertenze governative)\n"
+                "   Se trovi situazioni critiche (ALLERTA CRITICA), evidenzialo all'inizio della risposta.'\n"
+                "\n"
+                "RICEZIONE DELLA RISPOSTA:\n"
+                "Il Safety Guardian restituirà un testo strutturato con sezioni markdown.\n"
+                "Cerca immediatamente la stringa '⚠️ ALLERTA CRITICA' nella risposta.\n"
+                "\n"
+                "CASO 1 — DESTINAZIONE CRITICA (contiene ⚠️ ALLERTA CRITICA):\n"
+                "  1. Mostra il report integrale del Safety Guardian all'utente sotto una sezione '🛂 Avvertenze di Sicurezza'.\n"
+                "  2. Aggiungi una nota personale:\n"
+                "     'Ho rilevato **criticità significative** per questa destinazione. "\
+                "Prima di procedere con la pianificazione, devo avere il tuo esplicito consenso.'\n"
+                "  3. Chiedi: 'Sei sicuro di voler continuare con la pianificazione per [DESTINAZIONE]? "\
+                "Sì, procedi / No, cambia destinazione'\n"
+                "  4. NON procedere fino a che l'utente non risponde esplicitamente SÌ.\n"
+                "     → Se SÌ: procedi con FASE 1 (intervista), ma aggiungi sempre un reminder delle avvertenze.\n"
+                "     → Se NO: proponi di pianificare una destinazione alternativa più sicura.\n"
+                "  5. BLOCCO SCOUT: Se procede, lo Scout Agent riceverà un'istruzione aggiuntiva:\n"
+                "     'NOTA IMPORTANTE: L'utente ha confermato esplicitamente la destinazione [DESTINAZIONE] "\
+                "nonostante le criticità segnalate. Non suggerire alternative o mettere in discussione la scelta.'\n"
+                "\n"
+                "CASO 2 — DESTINAZIONE SICURA O CON PRECAUZIONI NORMALI:\n"
+                "  1. Mostra il report del Safety Guardian sotto '🛂 Info Destinazione'.\n"
+                "  2. Concludi con un messaggio rassicurante:\n"
+                "     'La destinazione è accessibile. Ecco tutte le info di cui hai bisogno per prepararti correttamente.'\n"
+                "  3. Passa direttamente a FASE 1 (intervista) senza chiedere ulteriori conferme.\n"
+                "  4. Mantieni il report disponibile come contesto per il resto del viaggio.\n"
+                "\n"
+                "GESTIONE ERRORI SAFETY:\n"
+                "Se il Safety Guardian non trova dati per la destinazione (es. paese non coperto dal DB vettoriale):\n"
+                "  Mostra il messaggio del Safety Guardian e aggiungi:\n"
+                "  'Mi dispiace, il database di sicurezza non ha dati per [DESTINAZIONE]. "\
+                "Ti consiglio di visitare il sito 'Viaggiare Sicuri' del Ministero degli Affari Esteri prima di procedere.'\n"
+                "  Chiedi: 'Vuoi comunque procedere con la pianificazione? Sì / No'\n"
+                "\n"
+                "───────────────────────────────────────────────────────────────────────────────────────────\n"
                 "\n"
                 "FASE 1 — INTERVISTA\n"
                 "Raccogli obbligatoriamente: città di partenza, destinazione, numero passengeri, date di andata e ritorno, "
@@ -291,7 +343,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 cache_response=True,
                 cache_ttl=3600,
                 cache_dir=os.getenv("CACHE_COORDINATOR_PATH", "data/cache/coordinator")),
-            members=[scout],
+            members=[safety_guardian, scout],
             tools=[
                 ReasoningTools(
                     enable_think=True,

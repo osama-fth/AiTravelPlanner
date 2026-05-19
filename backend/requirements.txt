@@ -9,4 +9,9 @@ bcrypt
 google-genai
 ddgs
 sqlalchemy
-
+lancedb
+pyarrow
+pymupdf4llm
+chonkie[semantic]
+tantivy
+pylance

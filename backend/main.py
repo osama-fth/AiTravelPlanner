@@ -1,3 +1,4 @@
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
@@ -9,14 +10,20 @@ from routers.rt_conversation import router as conv_router
 from routers.rt_agent import router as agent_router
 from routers.rt_rag import router as rag_router
 from helpers.db import init_db
+from helpers.document_processor import startup_load_documents
 
-app = FastAPI(title="AiTravelPlanner API")
+logger = logging.getLogger(__name__)
 
+# Inizializzazione
 init_db()
+startup_load_documents()
+
+# App
+app = FastAPI(title="AiTravelPlanner API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],  # dev; in prod metti il dominio reale
+    allow_origins=["http://localhost:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

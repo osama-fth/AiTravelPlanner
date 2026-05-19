@@ -7,18 +7,17 @@
 	import type { UserType } from '$lib/types/userType';
 
 	let users: UserType[] = $state([]);
-
 	let isUploading = $state(false);
+	let uploadDone = $state(false);
 	let fileInput: HTMLInputElement;
 
 	async function loadUsers() {
 		try {
 			const res = await fetch(baseUrl + '/AiTravelPlanner/auth/users');
-			if (!res.ok) throw new Error('Errore fetch utenti');
+			if (!res.ok) throw new Error('Errore');
 			users = await res.json();
 		} catch (e) {
 			console.error(e);
-			users = [];
 		}
 	}
 
@@ -33,71 +32,72 @@
 	async function handleFileUpload(event: Event) {
 		const target = event.target as HTMLInputElement;
 		const file = target.files?.[0];
-
 		if (!file) return;
 
+		const ext = file.name.toLowerCase().split('.').pop();
+		if (!['pdf', 'md'].includes(ext || '')) return;
+
 		isUploading = true;
+		uploadDone = false;
+
 		const formData = new FormData();
 		formData.append('file', file);
 
 		try {
-			const res = await fetch(`${baseUrl}/AiTravelPlanner/rt_rag/upload-temp`, {
+			const res = await fetch(`${baseUrl}/AiTravelPlanner/rt_rag/upload`, {
 				method: 'POST',
 				body: formData
 			});
-
 			if (res.ok) {
-				alert('File caricato con successo nella cartella temp!');
-			} else {
-				throw new Error('Caricamento fallito');
+				uploadDone = true;
 			}
 		} catch (e) {
 			console.error(e);
-			alert('Errore durante il caricamento');
 		} finally {
 			isUploading = false;
 			target.value = '';
+			setTimeout(() => { uploadDone = false; }, 2000);
 		}
-	}
-
-	function handleBackToChat() {
-		goto('/dashboard');
 	}
 </script>
 
 <div class="admin-layout">
-	<!-- HEADER -->
-	<header class="admin-header">
-		<div class="brand">
-			<span class="brand-icon"><PlaneIcon /></span>
-			<span class="brand-name">Area Amministrazione</span>
+	<header>
+		<div>
+			<PlaneIcon />
+			<h1>Admin</h1>
 		</div>
-
-		<div class="header-actions">
-			<input
-				type="file"
-				bind:this={fileInput}
-				onchange={handleFileUpload}
-				style="display: none;"
-				accept=".pdf,.doc,.docx,.txt"
-			/>
-			<button class="upload-btn" onclick={() => fileInput.click()} disabled={isUploading}>
-				{isUploading ? 'Caricamento...' : '📁 Carica Documentazione'}
-			</button>
-			<button class="back-btn" onclick={handleBackToChat}> ← Torna alla Chat </button>
-		</div>
+		<button onclick={() => goto('/dashboard')}>← Chat</button>
 	</header>
 
-	<main class="admin-content">
-		<div class="content-card">
-			<div class="card-header">
-				<h2>Elenco Utenti</h2>
-				<span class="user-count">{users.length} utenti registrati</span>
+	<main>
+		<section>
+			<h2>📄 Carica Documento</h2>
+			<div class="upload-area">
+				<input
+					type="file"
+					bind:this={fileInput}
+					onchange={handleFileUpload}
+					style="display: none;"
+					accept=".pdf,.md"
+				/>
+				<button onclick={() => fileInput.click()} disabled={isUploading}>
+					{#if isUploading}
+						<span class="spinner"></span>
+					{:else if uploadDone}
+						✓
+					{:else}
+						📤 Scegli
+					{/if}
+				</button>
 			</div>
+		</section>
 
-			<div class="table-container">
+		<section>
+			<h2>👥 Utenti</h2>
+			<div class="table-wrap">
 				{#if users.length === 0}
-					<p style="padding: 1rem; color: #666;">Nessun utente trovato.</p>
+					<p>Nessun utente.</p>
 				{:else}
 					<table>
 						<thead>
@@ -110,25 +110,16 @@
 						<tbody>
 							{#each users as u (u.id_utente)}
 								<tr>
-									<td>
-										<div class="user-cell">
-											<div class="mini-avatar">{u.nome[0]}{u.cognome[0]}</div>
-											<span>{u.nome} {u.cognome}</span>
-										</div>
-									</td>
+									<td>{u.nome} {u.cognome}</td>
 									<td>{u.email}</td>
-									<td>
-										<span class="badge" class:admin={u.ruolo === 'admin'}>
-											{u.ruolo}
-										</span>
-									</td>
+									<td><span class="badge" class:admin={u.ruolo === 'admin'}>{u.ruolo}</span></td>
 								</tr>
 							{/each}
 						</tbody>
 					</table>
 				{/if}
 			</div>
-		</div>
+		</section>
 	</main>
 </div>
 
@@ -139,133 +130,132 @@
 		height: 100vh;
 		background: #0a0a0f;
 		color: #e8e8f0;
-		font-family: 'system-ui', serif;
 	}
 
-	/* ---- HEADER ---- */
-	.admin-header {
-		height: 64px;
-		background: #0d0d14;
-		border-bottom: 1px solid #1e1e2e;
+	header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: 0 2rem;
-		flex-shrink: 0;
+		padding: 1rem 2rem;
+		background: #0d0d14;
+		border-bottom: 1px solid #1e1e2e;
 	}
 
-	.brand {
+	header div {
 		display: flex;
 		align-items: center;
-		gap: 0.8rem;
-	}
-
-	.brand-icon {
+		gap: 0.5rem;
 		color: #e8d5a3;
 	}
-	.brand-name {
-		font-weight: bold;
-		color: #e8d5a3;
-		letter-spacing: 0.05em;
-		text-transform: uppercase;
-		font-size: 0.9rem;
+
+	header h1 {
+		margin: 0;
+		font-size: 1.2rem;
 	}
 
-	.header-actions {
+	header button {
+		padding: 0.5rem 1rem;
+		background: transparent;
+		border: 1px solid #2a2a3a;
+		color: #666;
+		border-radius: 6px;
+		cursor: pointer;
+		font-family: inherit;
+	}
+
+	header button:hover {
+		border-color: #e8d5a3;
+		color: #e8d5a3;
+	}
+
+	main {
+		flex: 1;
+		padding: 2rem;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 2rem;
+	}
+
+	section {
+		background: #0d0d14;
+		border: 1px solid #1e1e2e;
+		border-radius: 8px;
+		padding: 1.5rem;
+	}
+
+	section h2 {
+		margin: 0 0 1rem 0;
+		font-size: 1.1rem;
+		color: #e8d5a3;
+	}
+
+	.upload-area {
 		display: flex;
 		gap: 1rem;
 	}
 
-	.upload-btn,
-	.back-btn {
-		padding: 0.5rem 1rem;
-		border-radius: 8px;
-		font-size: 0.85rem;
-		cursor: pointer;
-		transition: all 0.2s;
-		font-family: inherit;
-	}
-
-	.upload-btn {
+	.upload-area button {
+		padding: 1rem 2rem;
 		background: #e8d5a3;
 		color: #0a0a0f;
 		border: none;
+		border-radius: 6px;
+		cursor: pointer;
+		font-size: 1rem;
 		font-weight: 600;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 100px;
 	}
 
-	.upload-btn:hover {
+	.upload-area button:hover:not(:disabled) {
 		background: #d4c18a;
 	}
 
-	.back-btn {
-		background: transparent;
-		border: 1px solid #2a2a3a;
-		color: #666;
+	.upload-area button:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
 	}
 
-	.back-btn:hover {
-		border-color: #e8d5a360;
-		color: #e8d5a3;
+	.spinner {
+		width: 16px;
+		height: 16px;
+		border: 2px solid #0a0a0f;
+		border-top: 2px solid #d4c18a;
+		border-radius: 50%;
+		animation: spin 0.8s linear infinite;
 	}
 
-	/* ---- CONTENT ---- */
-	.admin-content {
-		flex: 1;
-		padding: 2rem;
-		overflow-y: auto;
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 
-	.content-card {
-		background: #0d0d14;
-		border: 1px solid #1e1e2e;
-		border-radius: 12px;
-		overflow: hidden;
-	}
-
-	.card-header {
-		padding: 1.5rem;
-		border-bottom: 1px solid #1e1e2e;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	.card-header h2 {
-		margin: 0;
-		font-size: 1.2rem;
-		color: #e8d5a3;
-	}
-
-	.user-count {
-		font-size: 0.8rem;
-		color: #444;
-	}
-
-	/* ---- TABLE STYLE ---- */
-	.table-container {
-		width: 100%;
+	.table-wrap {
 		overflow-x: auto;
 	}
 
 	table {
 		width: 100%;
 		border-collapse: collapse;
-		text-align: left;
 		font-size: 0.9rem;
 	}
 
 	th {
 		background: #111118;
-		padding: 1rem;
-		color: #444;
+		padding: 0.75rem;
+		text-align: left;
+		color: #666;
 		font-weight: 600;
 		text-transform: uppercase;
-		font-size: 0.75rem;
-		letter-spacing: 0.05em;
+		font-size: 0.7rem;
 	}
 
 	td {
-		padding: 1rem;
+		padding: 0.75rem;
 		border-bottom: 1px solid #1a1a28;
 		color: #c0c0d8;
 	}
@@ -274,36 +264,16 @@
 		background: #14141f;
 	}
 
-	.user-cell {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-	}
-
-	.mini-avatar {
-		width: 28px;
-		height: 28px;
-		border-radius: 50%;
-		background: #1e1e2e;
-		color: #e8d5a3;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		font-size: 0.7rem;
-		font-weight: bold;
-	}
-
 	.badge {
-		padding: 0.25rem 0.6rem;
+		padding: 0.25rem 0.5rem;
 		border-radius: 4px;
-		font-size: 0.75rem;
+		font-size: 0.7rem;
 		background: #1a1a2e;
-		color: #888;
+		color: #999;
 	}
 
 	.badge.admin {
-		background: #e8d5a320;
-		color: #e8d5a3;
-		border: 1px solid #e8d5a340;
+		background: #2a2a5a;
+		color: #b0b0ff;
 	}
 </style>
