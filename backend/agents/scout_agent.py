@@ -36,6 +36,12 @@ from agno.tools.websearch import WebSearchTools
 from dotenv import load_dotenv
 
 # ---------------------------------------------------------------------------
+# Configurazione da env
+# ---------------------------------------------------------------------------
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+SCOUT_MODEL_ID = os.getenv("SCOUT_MODEL", "")
+
+# ---------------------------------------------------------------------------
 # Costanti API (Open-Meteo)
 # ---------------------------------------------------------------------------
 GEOCODING_API: str = "https://geocoding-api.open-meteo.com/v1/search"
@@ -228,11 +234,10 @@ def create_scout_agent() -> Agent:
     """
     load_dotenv()
 
-    google_api_key = os.getenv("GOOGLE_API_KEY")
-    if not google_api_key:
+    if not GOOGLE_API_KEY:
         raise ValueError("GOOGLE_API_KEY non trovata. Controlla il file .env.")
 
-    model_id = os.getenv("SCOUT_MODEL", "")
+    model_id = SCOUT_MODEL_ID
     oggi_str = date.today().isoformat()
 
     # -- Tool Instances --
@@ -353,7 +358,7 @@ def create_scout_agent() -> Agent:
         id="scout-agent",
         name="Booking & Service Scout",
         role="Agente specializzato in ricerca web profonda e scraping di dati di viaggio reali.",
-        model=Gemini(id=model_id, api_key=google_api_key),
+        model=Gemini(id=model_id, api_key=GOOGLE_API_KEY),
         tools=[
             web_search,
             jina_reader,
@@ -365,6 +370,8 @@ def create_scout_agent() -> Agent:
         tool_call_limit=20,
         debug_mode=True,
         add_history_to_context=False,
+        retries=3,
+        exponential_backoff=True
     )
 
     return scout

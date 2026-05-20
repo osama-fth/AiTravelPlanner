@@ -22,7 +22,7 @@ from pathlib import Path
 from agno.agent import Agent
 from agno.knowledge import Knowledge
 from agno.knowledge.embedder.google import GeminiEmbedder
-from agno.models.mistral import MistralChat
+from agno.models.groq import Groq
 from agno.tools import tool
 from agno.vectordb.lancedb import LanceDb
 from agno.vectordb.search import SearchType
@@ -35,20 +35,25 @@ load_dotenv()
 # Percorso sicuro del database vettoriale
 # ---------------------------------------------------------------------------
 _current_dir = Path(__file__).resolve().parent
-DB_PATH = str(_current_dir.parent / "data" / "lancedb")
+_default_db_path = _current_dir.parent / "data" / "lancedb"
+VECTOR_DB_PATH = os.getenv("VECTOR_DB_PATH", str(_default_db_path))
+VECTOR_DB_TABLE = os.getenv("VECTOR_DB_TABLE", "viaggiare_sicuri")
+DB_PATH = str(Path(VECTOR_DB_PATH).expanduser())
 os.makedirs(DB_PATH, exist_ok=True)
 
 # ---------------------------------------------------------------------------
 # Embedder: Mistral Embedder
 # ---------------------------------------------------------------------------
 
-google_api_key = os.getenv("GOOGLE_API_KEY")
-if not google_api_key:
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+if not GOOGLE_API_KEY:
     raise ValueError("GOOGLE_API_KEY non trovata. Controlla il file .env.")
 
+EMBEDDER_MODEL_ID = os.getenv("EMBEDDER_MODEL", "")
+
 _embedder = GeminiEmbedder(
-    id="gemini-embedding-2",
-    api_key=google_api_key,
+    id=EMBEDDER_MODEL_ID,
+    api_key=GOOGLE_API_KEY,
     enable_batch=True,
     batch_size=200,
 )
@@ -58,7 +63,7 @@ _embedder = GeminiEmbedder(
 # ---------------------------------------------------------------------------
 _vector_db = LanceDb(
     uri=DB_PATH,
-    table_name="viaggiare_sicuri",
+    table_name=VECTOR_DB_TABLE,
     embedder=_embedder,
     search_type=SearchType.hybrid,
     distance=Distance.cosine,
@@ -118,9 +123,11 @@ def search_country_knowledge(paese: str, query: str, limit: int = 4) -> str:
 # Factory
 # ---------------------------------------------------------------------------
 
-mistral_api_key = os.getenv("MISTRAL_API_KEY")
-if not mistral_api_key:
-    raise ValueError("MISTRAL_API_KEY non trovata. Controlla il file .env.")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+if not GROQ_API_KEY:
+    raise ValueError("GROQ_API_KEY non trovata. Controlla il file .env.")
+
+SAFETY_MODEL_ID = os.getenv("SAFETY_MODEL", "llama-3.1-8b-instant")
 
 def create_safety_guardian() -> Agent:
     """
@@ -132,17 +139,19 @@ def create_safety_guardian() -> Agent:
 
     return Agent(
         id="safety-guardian",
-        name="Safety Guardian",
+        name=SAFETY_MODEL_ID,
         role="Esperto internazionale di sicurezza, visti e condizioni sanitarie per i viaggiatori",
-        model=MistralChat(
-            id="mistral-small-latest", 
-            api_key=mistral_api_key,
+        model=Groq(
+            id=SAFETY_MODEL_ID,
+            api_key=GROQ_API_KEY,
         ),
         knowledge=_knowledge_base,
-        search_knowledge=False,
+        search_knowledge=True,
         add_search_knowledge_instructions=False,
         tools=[search_country_knowledge],
         tool_call_limit=2,
+        retries=3,
+        exponential_backoff=True,
         instructions=[
             (
                 "[COSTAR]\n"

@@ -30,9 +30,16 @@ from dotenv import load_dotenv
 from agents.scout_agent import create_scout_agent
 from agents.rag_agent import create_safety_guardian
 
+DB_CONVERSATIONS_PATH = os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db")
+CACHE_COORDINATOR_PATH = os.getenv("CACHE_COORDINATOR_PATH", "data/cache/coordinator")
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+COORDINATOR_MODEL_ID = os.getenv("COORDINATOR_MODEL", "")
+GMAIL_ADDRESS = os.getenv("GMAIL_ADDRESS")
+GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD")
+
 agno_storage = SqliteDb(
     session_table="agent_sessions",
-    db_file=os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db"),
+    db_file=DB_CONVERSATIONS_PATH,
 )
 
 # ---------------------------------------------------------------------------
@@ -86,8 +93,8 @@ def invia_email(
     """
     Invia un'email tramite SMTP Gmail inserendo il contenuto in un template HTML.
     """
-    email_address = os.getenv("EMAIL_ADDRESS")
-    email_app_password = os.getenv("EMAIL_APP_PASSWORD")
+    email_address = GMAIL_ADDRESS
+    email_app_password = GMAIL_APP_PASSWORD
 
     if not email_address or not email_app_password:
         return (
@@ -163,11 +170,10 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
     try:
         load_dotenv()
 
-        google_api_key = os.getenv("GOOGLE_API_KEY")
-        if not google_api_key:
+        if not GOOGLE_API_KEY:
             raise ValueError("GOOGLE_API_KEY non trovata. Controlla il file .env.")
 
-        coordinator_model_id = os.getenv("COORDINATOR_MODEL", "")
+        coordinator_model_id = COORDINATOR_MODEL_ID
 
         scout = create_scout_agent()
         safety_guardian = create_safety_guardian()
@@ -339,10 +345,10 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             mode=TeamMode.coordinate,
             model=Gemini(
                 id=coordinator_model_id, 
-                api_key=google_api_key, 
+                api_key=GOOGLE_API_KEY, 
                 cache_response=True,
                 cache_ttl=3600,
-                cache_dir=os.getenv("CACHE_COORDINATOR_PATH", "data/cache/coordinator")),
+                cache_dir=CACHE_COORDINATOR_PATH),
             members=[safety_guardian, scout],
             tools=[
                 ReasoningTools(
@@ -360,14 +366,14 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             user_id=str(user_id),
             delegate_to_all_members=True,
             add_history_to_context=True,
-            num_history_runs=5,
+            num_history_runs=10,
             share_member_interactions=True,
             markdown=True,
             show_members_responses=True,
             debug_mode=True,
             pre_hooks=[prompt_injection_guardrail(), pii_guardrail()],
-            retries=2,
-            delay_between_retries=1,
+            retries=3,
+            exponential_backoff=True,
             cache_session=True,
             add_session_summary_to_context=True,
         )

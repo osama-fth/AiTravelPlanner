@@ -3,6 +3,8 @@ import bcrypt
 import os
 
 DB_USER_PATH = os.getenv("DB_USER_PATH", "data/user.db")
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@gmail.com")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin")
 
 
 def init_db():
@@ -20,8 +22,8 @@ def init_db():
             password TEXT
         );
     ''')
-    admin_email = "admin@gmail.com"
-    admin_password = "admin"
+    admin_email = ADMIN_EMAIL
+    admin_password = ADMIN_PASSWORD
     cursor.execute("SELECT 1 FROM utenti WHERE email = ?", (admin_email,))
     if cursor.fetchone() is None:
         password_hash = bcrypt.hashpw(admin_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
