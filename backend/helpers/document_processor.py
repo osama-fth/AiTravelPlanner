@@ -105,8 +105,10 @@ def _convert_pdf_to_markdown(pdf_path: Path, md_path: Path) -> bool:
         logger.debug(f"[Conversione] Inizio conversione: {pdf_path}")
         md_text = pymupdf4llm.to_markdown(str(pdf_path))
 
+        cleaned_text = _clean_markdown_for_rag(md_text)
+
         with md_path.open("w", encoding="utf-8") as f:
-            f.write(md_text)
+            f.write(cleaned_text)
 
         logger.debug(f"[Conversione] Completata. File salvato: {md_path}")
         return True
@@ -171,6 +173,59 @@ def _check_paese_in_db(
 
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 100
+
+
+def _clean_markdown_for_rag(text: str) -> str:
+    """Mantiene solo le sezioni utili a visti/salute/sicurezza."""
+    keep_prefixes = (
+        "documenti",
+        "visti",
+        "requisiti di ingresso",
+        "situazione sanitaria",
+        "vaccin",
+        "salute",
+        "sicurezza",
+        "avvertenze",
+        "aree di particolare cautela",
+        "rischio terrorismo",
+    )
+    drop_prefixes = (
+        "cronologia",
+        "ambasciata",
+        "consolati",
+        "informazioni generali",
+        "informazioni utili",
+        "indicazioni per operatori",
+        "informazioni per le aziende",
+        "in italia",
+        "moneta",
+        "mobilita",
+        "trasporti",
+    )
+
+    lines = text.splitlines()
+    out_lines: list[str] = []
+    keep_section = True
+
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            title = stripped.lstrip("#").strip().lower()
+            title = title.strip("* ")
+            if title.startswith(drop_prefixes):
+                keep_section = False
+            elif title.startswith(keep_prefixes):
+                keep_section = True
+            elif title in {"in primo piano"}:
+                keep_section = True
+            else:
+                keep_section = keep_section
+
+        if keep_section:
+            out_lines.append(line)
+
+    cleaned = "\n".join(out_lines).strip()
+    return cleaned if cleaned else text
 
 
 def _build_fixed_chunker() -> FixedSizeChunking:
@@ -345,8 +400,7 @@ def process_and_embed_document(
     base_metadata = {
         "paese": paese,
         "fonte": "Viaggiare Sicuri",
-        "source_file": md_path.name,
-        "categoria": "N/A",
+        "source_file": md_path.name
     }
 
     chunker = _build_fixed_chunker()
