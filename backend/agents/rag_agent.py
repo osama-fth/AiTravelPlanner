@@ -21,7 +21,7 @@ from pathlib import Path
 
 from agno.agent import Agent
 from agno.knowledge import Knowledge
-from agno.knowledge.embedder.mistral import MistralEmbedder
+from agno.knowledge.embedder.google import GeminiEmbedder
 from agno.models.mistral import MistralChat
 from agno.tools import tool
 from agno.vectordb.lancedb import LanceDb
@@ -42,17 +42,15 @@ os.makedirs(DB_PATH, exist_ok=True)
 # Embedder: Mistral Embedder
 # ---------------------------------------------------------------------------
 
-mistral_api_key = os.getenv("MISTRAL_API_KEY")
-if not mistral_api_key:
-    raise ValueError("MISTRAL_API_KEY non trovata. Controlla il file .env.")
+google_api_key = os.getenv("GOOGLE_API_KEY")
+if not google_api_key:
+    raise ValueError("GOOGLE_API_KEY non trovata. Controlla il file .env.")
 
-_embedder = MistralEmbedder(
-    id="mistral-embed",
-    api_key=mistral_api_key,
+_embedder = GeminiEmbedder(
+    id="gemini-embedding-2",
+    api_key=google_api_key,
     enable_batch=True,
     batch_size=200,
-    timeout=60,
-    dimensions=1024,
 )
 
 # ---------------------------------------------------------------------------
@@ -119,6 +117,11 @@ def search_country_knowledge(paese: str, query: str, limit: int = 4) -> str:
 # ---------------------------------------------------------------------------
 # Factory
 # ---------------------------------------------------------------------------
+
+mistral_api_key = os.getenv("MISTRAL_API_KEY")
+if not mistral_api_key:
+    raise ValueError("MISTRAL_API_KEY non trovata. Controlla il file .env.")
+
 def create_safety_guardian() -> Agent:
     """
     Crea il Safety Guardian Agent (RAG Expert).
@@ -131,7 +134,10 @@ def create_safety_guardian() -> Agent:
         id="safety-guardian",
         name="Safety Guardian",
         role="Esperto internazionale di sicurezza, visti e condizioni sanitarie per i viaggiatori",
-        model=MistralChat(id="mistral-small-latest", api_key=mistral_api_key, max_retries=5, timeout=60),
+        model=MistralChat(
+            id="mistral-small-latest", 
+            api_key=mistral_api_key,
+        ),
         knowledge=_knowledge_base,
         search_knowledge=False,
         add_search_knowledge_instructions=False,

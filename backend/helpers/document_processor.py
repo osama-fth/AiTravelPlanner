@@ -83,10 +83,10 @@ def _check_and_get_markdown_path(pdf_path: Path) -> tuple[bool, Path]:
     md_path = knowledge_dir / md_name
 
     if md_path.exists():
-        logger.info(f"[Blocco 1 FS] File Markdown già presente: {md_path}")
+        logger.debug(f"[Blocco 1 FS] File Markdown già presente: {md_path}")
         return True, md_path
     else:
-        logger.info(f"[Blocco 1 FS] File Markdown non trovato. Proceederò con conversione.")
+        logger.debug(f"[Blocco 1 FS] File Markdown non trovato. Proceederò con conversione.")
         return False, md_path
 
 
@@ -102,13 +102,13 @@ def _convert_pdf_to_markdown(pdf_path: Path, md_path: Path) -> bool:
         True se la conversione è riuscita, False altrimenti
     """
     try:
-        logger.info(f"[Conversione] Inizio conversione: {pdf_path}")
+        logger.debug(f"[Conversione] Inizio conversione: {pdf_path}")
         md_text = pymupdf4llm.to_markdown(str(pdf_path))
 
         with md_path.open("w", encoding="utf-8") as f:
             f.write(md_text)
 
-        logger.info(f"[Conversione] Completata. File salvato: {md_path}")
+        logger.debug(f"[Conversione] Completata. File salvato: {md_path}")
         return True
     except Exception as e:
         logger.error(f"[Conversione] Errore durante la conversione PDF: {e}")
@@ -136,7 +136,7 @@ def _check_paese_in_db(
     """
     try:
         if not vector_db.exists():
-            logger.info("[Blocco 2 LanceDB] Database non esiste ancora. Proceederò con embedding.")
+            logger.debug("[Blocco 2 LanceDB] Database non esiste ancora. Proceederò con embedding.")
             return False
 
         # Ricerca semplice filtrando per metadato paese
@@ -147,13 +147,13 @@ def _check_paese_in_db(
         )
 
         if results and len(results) > 0:
-            logger.info(
+            logger.debug(
                 f"[Blocco 2 LanceDB] Paese '{paese}' già indicizzato in LanceDB. "
                 f"Interruzione della pipeline."
             )
             return True
         else:
-            logger.info(f"[Blocco 2 LanceDB] Paese '{paese}' non trovato. Proceederò con embedding.")
+            logger.debug(f"[Blocco 2 LanceDB] Paese '{paese}' non trovato. Proceederò con embedding.")
             return False
 
     except Exception as e:
@@ -202,7 +202,7 @@ def _fixed_chunk_markdown(
         meta_data=base_metadata,
     )
     chunks = chunker.chunk(doc)
-    logger.info(f"[Chunking] Generati {len(chunks)} chunk fissi da '{source_file}'")
+    logger.debug(f"[Chunking] Generati {len(chunks)} chunk fissi da '{source_file}'")
     return chunks
 
 
@@ -231,7 +231,7 @@ def _embed_and_upsert(
             logger.warning("[Embedding] Nessun chunk da indicizzare.")
             return False
 
-        logger.info(f"[Embedding] Inizio embedding di {len(chunks)} chunk...")
+        logger.debug(f"[Embedding] Inizio embedding di {len(chunks)} chunk...")
 
         # Usa Knowledge con MarkdownReader + FixedSizeChunking per preservare metadati
         from agno.knowledge.reader.markdown_reader import MarkdownReader
@@ -244,7 +244,7 @@ def _embed_and_upsert(
             reader=reader,
         )
 
-        logger.info(f"[Embedding] Completato. {len(chunks)} chunk indicizzati in LanceDB.")
+        logger.debug(f"[Embedding] Completato. {len(chunks)} chunk indicizzati in LanceDB.")
         return True
 
     except Exception as e:
@@ -304,11 +304,11 @@ def process_and_embed_document(
             "message": f"File non è un PDF: {file_path}",
         }
 
-    logger.info(f"[Inizio] Elaborazione documento: {pdf_path.name}")
+    logger.debug(f"[Inizio] Elaborazione documento: {pdf_path.name}")
 
     # Estrai il paese dal nome del file
     paese = extract_paese_from_filename(pdf_path.name)
-    logger.info(f"[Metadati] Paese estratto: {paese}")
+    logger.debug(f"[Metadati] Paese estratto: {paese}")
 
     # 2. Blocco 1: Verifica File System
     md_exists, md_path = _check_and_get_markdown_path(pdf_path)
@@ -327,7 +327,7 @@ def process_and_embed_document(
     paese_already_indexed = _check_paese_in_db(paese, vector_db)
 
     if paese_already_indexed:
-        logger.info(
+        logger.debug(
             f"[Idempotenza] Documento '{paese}' già elaborato. "
             f"Saltata l'indicizzazione per evitare duplicati."
         )
@@ -370,7 +370,7 @@ def process_and_embed_document(
             "country": paese,
         }
 
-    logger.info(f"[Completamento] Elaborazione riuscita per '{paese}'. {len(chunks)} chunk indicizzati.")
+    logger.debug(f"[Completamento] Elaborazione riuscita per '{paese}'. {len(chunks)} chunk indicizzati.")
 
     return {
         "status": "success",
@@ -396,19 +396,19 @@ def startup_load_documents() -> None:
     pdf_dir = Path(__file__).resolve().parent.parent / "documentazione_pdf"
 
     if not pdf_dir.exists() or not list(pdf_dir.glob("*.pdf")):
-        logger.info("[Startup] Nessun PDF trovato in documentazione_pdf/")
+        logger.debug("[Startup] Nessun PDF trovato in documentazione_pdf/")
         return
 
     pdf_files = sorted(pdf_dir.glob("*.pdf"))
-    logger.info(f"[Startup] Elaborazione {len(pdf_files)} PDF...")
+    logger.debug(f"[Startup] Elaborazione {len(pdf_files)} PDF...")
 
     for pdf_file in pdf_files:
         try:
             result = process_and_embed_document(str(pdf_file), _vector_db, _knowledge_base)
             status = "✓" if result["status"] == "success" else "⊘" if result["status"] == "idempotent" else "✗"
-            logger.info(f"[Startup] {status} {pdf_file.name}: {result.get('message', '')}")
+            logger.debug(f"[Startup] {status} {pdf_file.name}: {result.get('message', '')}")
         except Exception as e:
             logger.error(f"[Startup] ✗ {pdf_file.name}: {e}")
         time.sleep(1)
 
-    logger.info("[Startup] Elaborazione documenti completata")
+    logger.debug("[Startup] Elaborazione documenti completata")
