@@ -38,7 +38,7 @@ router = APIRouter(prefix="/agent")
 RUNS_LOCK = threading.Lock()
 ACTIVE_RUNS: dict[str, dict] = {}
 RUN_TIMEOUT_SECONDS = 120
-SESSION_SUMMARY_MANAGER = CustomSessionSummaryManager(every_n_runs=5)
+SESSION_SUMMARY_MANAGER = CustomSessionSummaryManager(every_n_runs=6)
 
 
 # ---------------------------------------------------------------------------

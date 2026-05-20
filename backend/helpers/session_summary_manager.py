@@ -16,7 +16,7 @@ from agno.team._session import get_session, save_session
 
 @dataclass
 class CustomSessionSummaryManager:
-    every_n_runs: int = 5
+    every_n_runs: int = 6
 
     def schedule_if_needed(self, team: Team, session_id: Optional[str]) -> None:
         if not session_id or self.every_n_runs <= 0:
@@ -26,7 +26,7 @@ class CustomSessionSummaryManager:
         if session is None or not session.runs:
             return
 
-        if len(session.runs) % self.every_n_runs != 0 or len(session.runs) != 1 :
+        if len(session.runs) % self.every_n_runs != 0 and len(session.runs) != 1 :
             return
 
         thread = threading.Thread(
