@@ -12,17 +12,15 @@ Team Integration:
   - Lo Scout è un Member del Team Agno gestito dal Coordinator.
 
 NOTE SUI SITI DI VOLI:
-  - Siti scraping-friendly da privilegiare: Momondo, Aviasales/JetRadar,
-    siti diretti delle compagnie aeree (Ryanair, EasyJet, Vueling, ITA Airways,
-    Wizz Air, Transavia, Volotea, Norwegian, Iberia, TAP, Air France, Lufthansa).
-  - EVITARE: Skyscanner, Google Flights, Kayak, Expedia
-    (anti-bot aggressivi, dati caricati via JS asincrono, Jina non riesce a leggerli).
+  - Voli gestiti interamente via MCP nativo (punitarani/flights). Nessun web scraping.
+  - Restituire output strutturati in JSON leggibili dalla macchina per i voli.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import subprocess
 from datetime import date, timedelta
 from typing import Any
 
@@ -31,7 +29,6 @@ from agno.agent import Agent
 from agno.models.google import Gemini
 from agno.tools import tool
 from agno.tools.reasoning import ReasoningTools
-from agno.tools.jina import JinaReaderTools
 from agno.tools.websearch import WebSearchTools
 from dotenv import load_dotenv
 
@@ -224,6 +221,51 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
         )
     })
 
+# ===========================================================================
+# TOOL CUSTOM — Voli via CLI (fli)
+# ===========================================================================
+@tool(name="search_flights", show_result=True)
+def search_flights(origin: str, destination: str, departure_date: str, return_date: str = None, max_stops: str = "0", cabin_class: str = "ECONOMY", airlines: str = None) -> str:
+    """
+    Cerca voli esatti utilizzando il comando CLI 'fli'.
+    :param origin: Codice IATA dell'aeroporto di partenza (es. 'MXP', 'FCO').
+    :param destination: Codice IATA dell'aeroporto di arrivo (es. 'LHR', 'JFK').
+    :param departure_date: Data di partenza nel formato 'YYYY-MM-DD'.
+    :param return_date: Data di ritorno opzionale ('YYYY-MM-DD') per voli andata e ritorno.
+    :param max_stops: Filtro scali ('ANY', '0' per voli diretti, '1' per max 1 scalo).
+    :param cabin_class: Classe di volo ('ECONOMY', 'PREMIUM_ECONOMY', 'BUSINESS', 'FIRST').
+    :param airlines: Codici IATA compagnie aeree separati da virgola (es. 'FR,U2,AZ'). Se None cerca tutte.
+    """
+    try:
+        # Prepara gli argomenti nativi della CLI per un output strutturato e ottimizzato
+        cmd = [
+            "fli", "flights", origin, destination, departure_date,
+            "--format", "json",
+            "--currency", "EUR",
+            "--sort", "CHEAPEST",
+            "--stops", max_stops,
+            "--class", cabin_class,
+            "--no-all"
+        ]
+        if return_date:
+            cmd.extend(["--return", return_date])
+        if airlines:
+            cmd.extend(["--airlines", airlines])
+
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            check=True
+        )
+        if not result.stdout.strip():
+            return "Dato non rilevato: nessun volo trovato per questa rotta e data."
+        return result.stdout
+    except subprocess.CalledProcessError as e:
+        return f"Errore durante la ricerca voli CLI: {e.stderr}"
+    except Exception as e:
+        return f"Errore di sistema nella ricerca voli: {str(e)}"
+
 
 # ===========================================================================
 # FACTORY — create_scout_agent()
@@ -250,20 +292,13 @@ def create_scout_agent() -> Agent:
         fixed_max_results=10,
     )
 
-    jina_reader = JinaReaderTools(
-        enable_read_url=True,
-        enable_search_query=False,
-        max_content_length=50000,
-        timeout=30,
-    )
-
     # -- Prompt strutturato con framework COSTAR --
     costar_instructions = [
         (
             "[CONTEXT]\n"
             "Sei lo Scout Agent di AiTravelPlanner. Fai parte di un team orchestrato dal Coordinator Agent. "
             f"Oggi è il {oggi_str}. Tutte le date di viaggio cercate devono essere future a questa data. "
-            "Hai accesso a: web_search (Brave) per trovare URL, JinaReader per leggere pagine intere, e get_city_weather per il meteo.\n"
+            "Hai accesso a: web_search (Brave) per hotel e attività, tool nativi per la ricerca voli esatti, e get_city_weather per il meteo.\n"
             "Non hai memoria di sessioni precedenti: ogni run è indipendente.\n"
             "IMPORTANTE: per il weather, converti sempre le città in INGLESE nel formato 'City Name, Country' "
             "(es. 'Rome, Italy' o 'Barcelona, Spain')."
@@ -277,59 +312,65 @@ def create_scout_agent() -> Agent:
             "Non aggiungere mai sezioni non richieste.\n"
             "\n"
             "PROCESSO OBBLIGATORIO PER VOLI:\n"
-            "1. Cerca con web_search usando query brevi e dirette (3-5 parole). Esempi:\n"
-            "   'flights Rome Munich May 20'\n"
-            "   'Ryanair Rome Munich'\n"
-            "   'Momondo voli Roma Monaco maggio'\n"
-            "2. SITI DA PRIVILEGIARE con Jina (leggibili, pochi anti-bot):\n"
-            "   - Momondo (momondo.com / momondo.it)\n"
-            "   - Aviasales / JetRadar\n"
-            "   - Siti diretti delle compagnie (ryanair.com, easyjet.com, wizzair.com, ecc.).\n"
-            "3. SITI DA EVITARE con Jina (anti-bot, dati JS asincroni, falliscono sempre):\n"
-            "   - Skyscanner, Google Flights, Kayak, Expedia.\n"
-            "4. Usa Jina su 3-4 link mirati scelti tra quelli scraping-friendly.\n"
-            "   Leggi il contenuto completo della pagina ed estrai: vettore, orario, prezzo, scalo.\n"
-            "5. FALLBACK STIME (MOLTO IMPORTANTE): I siti di voli bloccano spesso lo scraping. "
-            "Se dopo alcuni tentativi Jina non riesce a estrarre i prezzi esatti o va in timeout, NON fermarti e non fallire. "
-            "Usa web_search per cercare informazioni generiche sui costi (es. 'average price flight Rome to Munich in May', 'durata volo Roma Monaco'). "
-            "Estrai dai risultati di ricerca una STIMA del prezzo medio, un RANGE di costo o un orario tipico. "
-            "Se usi questo fallback, devi OBBLIGATORIAMENTE aggiungere la dicitura '[STIMA]' ai dati.\n"
-            "6. Non fare controlli incrociati tra siti diversi per verificare lo stesso prezzo.\n"
-            "7. Se e solo se anche le ricerche per le stime generiche falliscono del tutto, scrivi:\n"
-            "   'Dato non rilevato: impossibile recuperare dati o stime per questa rotta.'\n"
+            "1. TENTATIVO REALE: Usa PRIMA il tool nativo `search_flights`.\n"
+            "   - Imposta sempre voli diretti (max_stops='0') come default.\n"
+            "   - Imposta cabin_class='ECONOMY' a meno che l'utente non chieda esplicitamente la Business.\n"
+            "   - Non filtrare le compagnie (lascia airlines vuoto) per includere in automatico tutte le principali e le low-cost, a meno che non ci sia una richiesta specifica.\n"
+            "2. Analizza l'output JSON del tool, estrai e ordina per prezzo, limitandoti ai 5 migliori.\n"
+            "3. TENTATIVO FALLBACK (MOLTO IMPORTANTE): Se `search_flights` restituisce 'Dato non rilevato' o un errore tecnico, NON ARRENDERTI.\n"
+            "   - Usa il tool `web_search` per cercare info generali sui costi (es. 'average flight price Rome London June').\n"
+            "   - Estrai una STIMA del prezzo e della durata.\n"
+            "   - Formatta OBBLIGATORIAMENTE i valori aggiungendo la dicitura '[STIMA]' e usa 'Ricerca Web' come fonte.\n"
+            "4. Restituisci i risultati dei voli SEMPRE E SOLO IN FORMATO JSON ARRAY (leggibile per la macchina).\n"
             "\n"
             "PROCESSO OBBLIGATORIO PER HOTEL:\n"
             "1. Query breve: 'hotels Barcelona June 5' oppure 'Booking Barcelona hotel'\n"
-            "2. Siti leggibili con Jina: booking.com (scheda singola hotel), hotels.com,\n"
-            "   hostelworld.com (per ostelli), airbnb (solo listing statici).\n"
-            "   Evita pagine di lista risultati dinamiche: usa Jina sulla scheda di un hotel specifico.\n"
+            "2. Usa web_search per trovare link e snippet di hotel. Evita pagine dinamiche.\n"
             "3. Estrai: nome hotel, prezzo per notte, tipo camera, politica cancellazione, fonte.\n"
-            "4. Elenca 3-5 opzioni, una per una. Anche qui, se i dati esatti sono bloccati, procedi con il fallback sulle STIME dei costi medi per quella zona.\n"
+            "4. Elenca 3-5 opzioni, una per una. Poiché i siti di hotel spesso bloccano l'estrazione in tempo reale, usa SEMPRE il fallback sulle STIME dei costi medi o range per quella tipologia di struttura e zona.\n"
             "\n"
             "PROCESSO PER METEO E ATTIVITÀ:\n"
             "- Meteo: chiama direttamente get_city_weather con la città in inglese.\n"
             "- Attività: una sola web_search ('Barcelona attractions'). Gli snippet sono sufficienti.\n"
             "\n"
             "REGOLE GENERALI:\n"
-            "- ZERO INVENZIONI: usa dati esatti o stime recuperate dal web. Mai inventare dal nulla.\n"
+            "- ZERO INVENZIONI: estrai dati esatti o stime recuperate dal web. Mai inventare numeri dal nulla.\n"
             "- Elenca le opzioni una per una.\n"
-            "- Specifica sempre la fonte (nome sito o 'Ricerca Web', non URL).\n"
+            "- Specifica sempre la fonte (nome sito, 'Ricerca Web', o 'Flight CLI', non URL).\n"
             "- Nessun link URL nell'output finale. URL permessi solo come parametro per read_url."
         ),
         (
             "[STYLE]\n"
             "Struttura la risposta in blocchi semplici corrispondenti a ciò che ti è stato chiesto.\n"
-            "Esempi di formato:\n"
+            "Per i VOLI, l'output DEVE SEMPRE essere in formato JSON array puro, sia per voli esatti che per stime.\n"
+            "Esempio di formato per voli reali:\n"
+            "```json\n"
+            "[\n"
+            "  {\n"
+            "    \"vettore\": \"Ryanair\",\n"
+            "    \"partenza\": \"06:30\",\n"
+            "    \"arrivo\": \"08:15\",\n"
+            "    \"prezzo_eur\": 49.99,\n"
+            "    \"scali\": 0,\n"
+            "    \"fonte\": \"Flight CLI\"\n"
+            "  }\n"
+            "]\n"
+            "```\n"
+            "Esempio di formato per voli stimati (FALLBACK):\n"
+            "```json\n"
+            "[\n"
+            "  {\n"
+            "    \"vettore\": \"Varie (es. Ryanair / easyJet)\",\n"
+            "    \"partenza\": \"Orari Variabili\",\n"
+            "    \"arrivo\": \"Orari Variabili\",\n"
+            "    \"prezzo_eur\": \"50 - 90 [STIMA]\",\n"
+            "    \"scali\": 0,\n"
+            "    \"fonte\": \"Ricerca Web\"\n"
+            "  }\n"
+            "]\n"
+            "```\n"
             "\n"
-            "Se trovi dati esatti:\n"
-            "--- VOLI ---\n"
-            "- Vettore: Ryanair | Partenza: 06:30 | Arrivo: 08:15 | Prezzo: 49,99 EUR | Fonte: Ryanair\n"
-            "\n"
-            "Se intervengono i blocchi e usi le stime (FALLBACK):\n"
-            "--- VOLI ---\n"
-            "- Rotta: Roma - Monaco | Durata tipica: ~1h 30m | Prezzo: ~50 - 90 EUR [STIMA] | Fonte: Ricerca Web\n"
-            "\n"
-            "Usa trattini semplici (-) per gli elenchi. Testo piano, zero markdown.\n"
+            "Per HOTEL, METEO E ATTIVITÀ, usa trattini semplici (-) per gli elenchi. Testo piano, zero markdown complesso.\n"
             "Ogni voce deve essere autonoma e completa."
         ),
         (
@@ -345,9 +386,10 @@ def create_scout_agent() -> Agent:
         ),
         (
             "[RESPONSE]\n"
-            "- TESTO SEMPLICE. Zero formattazione markdown (niente grassetti, corsivi, tabelle).\n"
+            "- I voli devono essere restituiti all'interno di un blocco ```json ... ``` puro.\n"
+            "- Il resto deve essere TESTO SEMPLICE. Nessuna formattazione complessa.\n"
             "- Nessun URL nell'output finale.\n"
-            "- Cifre esatte con valuta (es. 49,99 EUR) OPPURE range di stima (es. 50-80 EUR [STIMA]).\n"
+            "- Cifre esatte con valuta per i voli. Per gli hotel sono ammesse stime (es. 50-80 EUR [STIMA]).\n"
             "- Se un dato non è disponibile in nessun modo: 'Dato non rilevato'. Mai inventare.\n"
             "- Restituisci SOLO le sezioni richieste dal Coordinator. Nient'altro.\n"
             "- Per il meteo: usa SEMPRE inglese nel formato 'City Name, Country' con get_city_weather."
@@ -361,7 +403,7 @@ def create_scout_agent() -> Agent:
         model=Gemini(id=model_id, api_key=GOOGLE_API_KEY),
         tools=[
             web_search,
-            jina_reader,
+            search_flights,
             get_city_weather
         ],
         instructions=costar_instructions,

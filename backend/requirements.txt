@@ -13,3 +13,4 @@ pyarrow
 pymupdf4llm
 tantivy
 pylance
+flights
