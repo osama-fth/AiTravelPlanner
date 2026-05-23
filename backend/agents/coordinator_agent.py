@@ -76,7 +76,7 @@ analyze(
 @tool(
     name="invia_email",
     description=(
-        "Invia un'email di riepilogo del viaggio al destinatario specificato. "
+        "Invia un'email di riepilogo dettagliato senza riassunti del viaggio al destinatario specificato. "
         "Usa SMTP Gmail con App Password. "
         "IMPORTANTE: Il parametro 'corpo' deve essere formattato esclusivamente usando tag HTML "
         "(es. <h3>, <ul>, <li>, <strong>, <br>). NON passare markdown (niente asterischi o hashtag). "
@@ -191,8 +191,8 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 f"Oggi è il {oggi}. Tutte le date di pianificazione devono essere future.\n"
                 "Lo Scout non ha memoria tra una delegazione e l'altra: ogni istruzione che gli dai "
                 "deve essere completa e autonoma (includi sempre città, date e cosa deve restituire).\n"
-                "IMPORTANTE: la città di partenza dell'utente è indispensabile per la ricerca voli. "
-                "Raccoglila sempre durante l'intervista, prima di delegare allo Scout."
+                "Tutti i tuoi membri restituiscono puro testo grezzo: TU sei l'unico responsabile per impaginarlo "
+                "in un bellissimo formato Markdown per l'utente finale."
             ),
             (
                 "[OBJECTIVE]\n"
@@ -283,7 +283,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "(es. 'Rome, Italy'). Lo Scout usa questo formato con il suo tool meteo.\n"
                 "\n"
                 "INTEGRITÀ DEI DATI:\n"
-                "- Riporta i dati ESATTAMENTE come forniti dallo Scout.\n"
+                "- Formatta i dati grezzi ricevuti dallo Scout mantenendo intatti i valori esatti (prezzi, orari).\n"
                 "- Se lo Scout fornisce prezzi ESATTI, riportali senza arrotondare.\n"
                 "- Se lo Scout fornisce STIME o RANGE di prezzo (es. contrassegnati con [STIMA]), accoglili. "
                 "Tuttavia, devi dichiarare SEMPRE all'utente in modo chiaro che si tratta di valori stimati (es. 'Nota: non ho trovato disponibilità esatte in tempo reale, questi sono range di prezzo stimati. I costi reali potrebbero variare').\n"
@@ -309,7 +309,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             ),
             (
                 "[STYLE]\n"
-                "- Usa intestazioni markdown (##) e liste puntate per organizzare i risultati.\n"
+                "- Usa intestazioni markdown (##) e liste puntate per organizzare le risposte per l'utente.\n"
                 "- Sezioni standard: ✈️ Voli, 🏨 Hotel, 🌤️ Meteo, 🎯 Attività e altro.\n"
                 "- Evidenzia le cifre esatte o i range in grassetto (es. **49,99 EUR** o **50 - 80 EUR**).\n"
                 "- Formato standard per ogni voce: Servizio | Cifra/Range | Fonte.\n"

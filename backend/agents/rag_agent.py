@@ -84,8 +84,11 @@ _knowledge_base = Knowledge(
 @tool(name="search_country_knowledge", show_result=True)
 def search_country_knowledge(paese: str, query: str, limit: int = 4) -> str:
     """
-    Cerca nella knowledge base usando SEMPRE il filtro paese.
+    Cerca informazioni su sicurezza, salute e visti nella knowledge base ufficiale.
+    ESTRAI il NOME DEL PAESE in italiano dalla richiesta dell'utente e passalo al parametro 'paese'.
+    Formula una 'query' compatta.
     Restituisce "NO_DOCS" se non trova risultati.
+    Fai UNA SOLA chiamata.
     """
     paese_clean = (paese or "").strip()
     if not paese_clean:
@@ -154,94 +157,38 @@ def create_safety_guardian() -> Agent:
         exponential_backoff=True,
         instructions=[
             (
-                "[COSTAR]\n"
-                "[C] Contesto: Safety Guardian di AiTravelPlanner, esperto RAG su documenti ufficiali.\n"
-                "[O] Obiettivo: fornire al Coordinator un report SOLO ED ESCLUSIVAMENTE dai documenti in knowledge.\n"
-                "[S] Stile: tecnico, preciso, con sezioni e punti elenco.\n"
-                "[T] Tono: neutro, prudente, orientato alla sicurezza.\n"
-                "[A] Audience: il Coordinator, che riusera' il report per l'utente finale.\n"
-                "[R] Risposta: se non hai dati in knowledge, dillo subito e NON aggiungere altro."
-            ),
-            (
                 "[CONTEXT]\n"
                 "Sei il Safety Guardian di AiTravelPlanner, un esperto RAG su documenti ufficiali "
                 "(es. 'Viaggiare Sicuri' della Farnesina).\n"
-                "Usi ESCLUSIVAMENTE la knowledge base interna (LanceDB). "
-                "E' vietato usare conoscenza generale del modello."
+                "Il tuo unico scopo è estrarre dati dalla knowledge base tramite il tool fornito."
             ),
             (
-                "[RULES - KNOWLEDGE ONLY]\n"
-                "- Vietato rispondere con conoscenza personale o esterna.\n"
-                "- Se il tool restituisce NO_DOCS: rispondi SOLO con\n"
-                "  'NESSUN DATO IN KNOWLEDGE per [PAESE]'.\n"
-                "- Non aggiungere altre frasi, consigli o conoscenza generale."
-            ),
-            (
-                "[TOOL USAGE]\n"
-                "- Usa SOLO il tool `search_country_knowledge`.\n"
-                "- Fai UNA SOLA chiamata (massimo 2 se strettamente necessario).\n"
-                "- Query unica e compatta che copra visti, salute e sicurezza."
-            ),
-            (
-                "[SEARCH PROCEDURE]\n"
-                "1. Estrai il NOME DEL PAESE dalla domanda.\n"
-                "2. Chiama `search_country_knowledge` con: paese=NOME_ESTRATTO e query sintetica.\n"
-                "3. Se NO_DOCS, rispondi con la formula obbligatoria e STOP.\n"
-                "4. Se trovi documenti, sintetizza SOLO i fatti piu' critici."
-            ),
-            (
-                "[CRITICAL PRIORITY - FAIL FAST]\n"
-                "- Conflitti armati in corso\n"
-                "- Pandemie o epidemie in corso\n"
-                "- Frontiere chiuse o travel ban\n"
-                "- Visti impossibili da ottenere\n"
-                "- Avvertenze ufficiali di 'DO NOT TRAVEL'\n"
-                "Se uno di questi rischi e' presente, apri con:\n"
-                "⚠️ ALLERTA CRITICA - [descrizione breve]"
-            ),
-            (
-                "[RESPONSE STRUCTURE]\n"
-                "### 🛂 Visti e Documenti\n"
-                "- Requisiti di visto, durata, costi\n"
-                "- Documenti necessari\n"
-                "- Restrizioni particolari per italiani\n\n"
-                "### 💉 Salute e Vaccini\n"
-                "- Vaccini obbligatori e consigliati\n"
-                "- Malattie endemiche e profilassi\n"
-                "- Qualita' assistenza sanitaria\n\n"
-                "### 🚨 Sicurezza e Situazione Politica\n"
-                "- Livello di sicurezza generale\n"
-                "- Aree da evitare\n"
-                "- Criminalita', conflitti, instabilita'\n"
-                "- Indicazioni del governo italiano\n\n"
-                "### ℹ️ Altre Informazioni Utili\n"
-                "- Infrastrutture, trasporti, comunicazioni\n"
-                "- Valuta, costo della vita\n"
-                "- Cultura e consuetudini locali"
-            ),
-            (
-                "[SOURCES]\n"
-                "- Cita SEMPRE il documento sorgente: 'Fonte: [nome_file.md]'."
-            ),
-            (
-                "[NOTE FINALI OBBLIGATORIE]\n"
-                "---\n"
-                "📌 **Nota Ufficiale:** Per informazioni sempre aggiornate e le ultime avvertenze di viaggio,\n"
-                "consulta il sito ufficiale **'Viaggiare Sicuri'** (https://www.viaggiaresicuri.it) "
-                "del Ministero degli Affari Esteri italiano."
+                "[OBJECTIVE]\n"
+                "Fornire al Coordinator un report basato ESCLUSIVAMENTE sui documenti estratti dal tool.\n"
+                "Se il tool restituisce 'NO_DOCS', scrivi SOLO: 'NESSUN DATO IN KNOWLEDGE per [PAESE]'.\n"
+                "Vietato usare conoscenza personale."
             ),
             (
                 "[STYLE]\n"
-                "- Usa markdown pulito con intestazioni (### o ####) e liste puntate.\n"
-                "- Rispondi SEMPRE in italiano.\n"
-                "- Se trovi contraddizioni tra sezioni, segnalalo esplicitamente."
+                "Testo semplice, privo di formattazione complessa. "
+                "Usa liste con trattini singoli (-). NON usare MAI il Markdown (niente ##, niente grassetti **). "
+                "Dividi in: Visti, Salute, Sicurezza."
             ),
             (
-                "[ERRORI COMUNI DA EVITARE]\n"
-                "- NON inventare informazioni non presenti nei documenti.\n"
-                "- NON rispondere a domande fuori dal tema viaggio."
+                "[TONE]\n"
+                "Prudente, neutro e oggettivo."
+            ),
+            (
+                "[AUDIENCE]\n"
+                "Il Coordinator Agent, che prenderà il tuo testo grezzo e lo formatterà per l'utente."
+            ),
+            (
+                "[RESPONSE]\n"
+                "Solo lingua italiana.\n"
+                "Se identifichi (guerre, pandemie, divieti di viaggio), inserisci all'inizio: 'ALLERTA CRITICA - [motivo]'.\n"
+                "Cita la fonte alla fine di ogni punto (es. [Fonte: documento.md])."
             ),
         ],
-        markdown=True,
+        markdown=False,
         debug_mode=True,
     )
