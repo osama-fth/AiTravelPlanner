@@ -2,8 +2,8 @@
 Scout Agent — Booking & Service Scout
 ============================================
 Architettura:
-  - Voli:          Custom Tool `search_flights` (CLI fli) per voli esatti in JSON, fallback su WebSearchTools.
-  - Hotel:         WebSearchTools per ricerca testuale e stime dei prezzi medi (no scraping diretto).
+    - Voli:          Custom Tool `search_flights` (CLI fli) per voli esatti in JSON.
+    - Hotel:         WebSearchTools per ricerca testuale (no scraping diretto).
   - Attività/POI:  WebSearchTools → snippet sufficienti per cose da fare/visitare
   - Meteo:         Open-Meteo (Geocoding + Forecast / dati storici climatici gratuiti)
 
@@ -55,7 +55,6 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
     PARAMETRI:
     - city: usa SEMPRE l'inglese nel formato 'City Name, Country' (es. 'London, United Kingdom').
     - start_date / end_date: YYYY-MM-DD.
-    SE FALLISCE o i dati sono vuoti (es. date troppo lontane), usa web_search per cercare le medie climatiche stagionali.
     """
     city_clean = city.strip()
 
@@ -88,10 +87,10 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
         geo_data = geo_resp.json()
     except Exception as exc:
         logger.error(f"[Meteo] Geocoding fallito: {exc}")
-        return f"Geocoding fallito: {exc}. Usa web_search per il meteo."
+        return f"Geocoding fallito: {exc}."
 
     if not geo_data.get("results"):
-        return "Città non trovata. Controlla il formato o usa web_search."
+        return "Città non trovata. Controlla il formato."
 
     loc = geo_data["results"][0]
     lat = loc["latitude"]
@@ -127,7 +126,7 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
             clim_data = clim_resp.json().get("daily", {})
 
             if not clim_data or not clim_data.get("time"):
-                return "Date troppo lontane e dati storici assenti. Usa web_search."
+                return "Date troppo lontane e dati storici assenti."
 
             days = [
                 {
@@ -142,11 +141,11 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
             return json.dumps({
                 "city": loc.get("name", city_clean),
                 "weather_forecast": days,
-                "_hint": "Dati storici medi (1991). Ignora l'anno e usali come stima stagionale."
+                "_hint": "Dati storici medi (1991)."
             })
         except Exception as exc:
             logger.error(f"[Meteo] Meteo storico non disponibile: {exc}")
-            return f"Meteo storico non disponibile: {exc}. Usa web_search per stimare le medie."
+            return f"Meteo storico non disponibile: {exc}."
 
     # --- Forecast ---
     try:
@@ -163,10 +162,10 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
         wx_data = wx_resp.json()
     except Exception as exc:
         logger.error(f"[Meteo] Forecast non disponibile: {exc}")
-        return f"Meteo non disponibile: {exc}. Usa web_search per stimare le medie del periodo."
+        return f"Meteo non disponibile: {exc}."
 
     if "daily" not in wx_data or not wx_data["daily"].get("time"):
-        return "Date troppo lontane. Usa web_search per recuperare le medie storiche del periodo."
+        return "Date troppo lontane o dati assenti."
 
     daily = wx_data["daily"]
     days = [
@@ -207,7 +206,6 @@ def search_flights(origin: str, destination: str, departure_date: str, return_da
     :param airlines: Codici IATA compagnie aeree separati da virgola (es. 'FR,U2,AZ'). Se None cerca tutte.
     REGOLE INTERNE:
     - Imposta sempre voli diretti (max_stops='0') di default. Imposta 'ECONOMY' di default.
-    - SE IL TOOL RESTITUISCE 'Dato non rilevato', NON ARRENDERTI. Usa il tool `web_search` per trovare una STIMA del prezzo medio o range di spesa.
     """
     try:
         # Prepara gli argomenti nativi della CLI per un output strutturato e ottimizzato
@@ -288,20 +286,19 @@ def create_scout_agent() -> Agent:
             "\n"
             "PROCESSO OBBLIGATORIO PER VOLI:\n"
             "1. Usa il tool `search_flights`. Limita i risultati ai 5 migliori voli ordinati per prezzo.\n"
-            "2. Se fallisce, esegui una `web_search` per stimare il prezzo.\n"
-            "3. Restituisci i voli SEMPRE e SOLO in formato JSON Array.\n"
+            "2. Restituisci i voli SEMPRE e SOLO in formato JSON Array. Sia ANDATA che RITORNO se presente\n"
             "\n"
             "PROCESSO OBBLIGATORIO PER HOTEL:\n"
-            "1. Usa `web_search` per estrarre: nome hotel, prezzo per notte, tipo camera, politica, fonte.\n"
-            "2. Elenca 3-5 opzioni. Usa STIME dei costi medi (es. 100-150 EUR) se i prezzi esatti non sono nei risultati testuali.\n"
+            "1. Usa SEMPRE `web_search` per estrarre: nome hotel, prezzo per notte, tipo camera, politica, fonte.\n"
+            "2. Elenca 3-5 opzioni reali. Se i prezzi esatti non sono nei risultati testuali, restituisci 'Dato non rilevato'.\n"
             "\n"
             "PROCESSO PER METEO E ATTIVITÀ:\n"
-            "- Meteo: usa `get_city_weather` o web_search se fallisce.\n"
+            "- Meteo: usa SOLO `get_city_weather`. Se fallisce, restituisci l'errore senza web_search.\n"
             "- Attività: una sola `web_search` ('città attrazioni')."
         ),
         (
             "[STYLE]\n"
-            "Per i VOLI, l'output DEVE SEMPRE essere in formato JSON array puro, sia per voli esatti che per stime.\n"
+            "Per i VOLI, l'output DEVE SEMPRE essere in formato JSON array puro.\n"
             "Esempio di formato per voli reali:\n"
             "```json\n"
             "[\n"
@@ -315,38 +312,23 @@ def create_scout_agent() -> Agent:
             "  }\n"
             "]\n"
             "```\n"
-            "Esempio di formato per voli stimati (FALLBACK):\n"
-            "```json\n"
-            "[\n"
-            "  {\n"
-            "    \"vettore\": \"Varie (es. Ryanair / easyJet)\",\n"
-            "    \"partenza\": \"Orari Variabili\",\n"
-            "    \"arrivo\": \"Orari Variabili\",\n"
-            "    \"prezzo_eur\": \"50 - 90 [STIMA]\",\n"
-            "    \"scali\": 0,\n"
-            "    \"fonte\": \"Ricerca Web\"\n"
-            "  }\n"
-            "]\n"
-            "```\n"
-            "\n"
             "Per HOTEL, METEO E ATTIVITÀ, usa trattini semplici (-) per gli elenchi. Testo piano, zero markdown complesso.\n"
             "Specifica sempre la fonte. Nessun URL cliccabile."
         ),
         (
             "[TONE]\n"
             "Analitico e diretto. Parli a un'altra AI (il Coordinator), non a un utente umano. "
-            "Zero cortesie, zero spiegazioni inutili. Solo dati strutturati o stime chiaramente etichettate."
+            "Zero cortesie, zero spiegazioni inutili. Solo dati strutturati."
         ),
         (
             "[AUDIENCE]\n"
             "Il Coordinator Agent. "
-            "Ha bisogno di dati grezzi strutturati. Se fornisci dati esatti è perfetto, ma se fornisci stime "
-            "è altrettanto vitale per permettergli di dare una risposta utile all'utente finale senza bloccarsi."
+            "Ha bisogno di dati grezzi strutturati e verificabili."
         ),
         (
             "[RESPONSE]\n"
             "Restituisci testo grezzo, liste (-) e JSON per i voli. NIENTE Markdown (niente ##, niente grassetti).\n"
-            "Zero invenzioni, solo estrazioni o stime etichettate [STIMA].\n"
+            "Zero invenzioni, solo estrazioni.\n"
             "- Se un dato non è disponibile in nessun modo: 'Dato non rilevato'. Mai inventare.\n"
             "- Restituisci SOLO le sezioni richieste dal Coordinator. Nient'altro.\n"
             "- Per il meteo: usa SEMPRE inglese nel formato 'City Name, Country' con get_city_weather."
