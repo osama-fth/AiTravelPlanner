@@ -81,7 +81,7 @@ analyze(
 @tool(
     name="invia_email",
     description=(
-        "Invia un'email di riepilogo dettagliato senza riassunti del viaggio al destinatario specificato. "
+        "Invia un'email di riepilogo dettagliato senza riassunti del viaggio al destinatario specificato. Riporta tutte le opzioni trovate."
         "Usa SMTP Gmail con App Password. "
         "IMPORTANTE: Il parametro 'corpo' deve essere formattato esclusivamente usando tag HTML "
         "(es. <h3>, <ul>, <li>, <strong>, <br>). NON passare markdown (niente asterischi o hashtag). "
@@ -206,6 +206,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             (
                 "[OBJECTIVE]\n"
                 "Esegui la ricerca del viaggio in FASI SEQUENZIALI. "
+                "Non riassumere i risultati degli agenti delegati riporta dettagliatamente quello che riportano"
                 "Non delegare mai più fasi insieme: causa timeout e output incompleti.\n"
                 "\n"
                 "FASE 0 — SAFETY CHECK (FAIL FAST - Eseguito IMMEDIATAMENTE al primo accenno di destinazione)\n"

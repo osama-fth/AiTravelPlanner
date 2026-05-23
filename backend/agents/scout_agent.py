@@ -285,7 +285,7 @@ def create_scout_agent() -> Agent:
             "  - Se chiede meteo e attività → restituisci SOLO meteo e attività."
             "\n"
             "PROCESSO OBBLIGATORIO PER VOLI:\n"
-            "1. Usa il tool `search_flights`. Limita i risultati ai 5 migliori voli ordinati per prezzo.\n"
+            "1. Usa il tool `search_flights`. Limita i risultati a 10 migliori voli ordinati per prezzo e che non siano duplicati.\n"
             "2. Restituisci i voli SEMPRE e SOLO in formato JSON Array. Sia ANDATA che RITORNO se presente\n"
             "\n"
             "PROCESSO OBBLIGATORIO PER HOTEL:\n"
