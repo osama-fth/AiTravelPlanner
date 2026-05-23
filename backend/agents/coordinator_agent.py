@@ -4,9 +4,10 @@ Coordinator Agent
 Architettura:
   - Team Agno con TeamMode.coordinate
   - Leader: Gemini
-  - Members: Scout Agent
+  - Members: Safety Guardian, Scout Agent
   - Tools custom: invia_email() via SMTP + App Password
   - Storage: SqliteDb per persistenza sessioni e cronologia
+  - UI: Unico responsabile dell'impaginazione e formattazione Markdown per l'utente finale.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from agno.tools.reasoning import ReasoningTools
 from dotenv import load_dotenv
 
 from agents.scout_agent import create_scout_agent
-from agents.rag_agent import create_safety_guardian
+from agents.security_expert_agent import create_safety_expert
 
 DB_CONVERSATIONS_PATH = os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db")
 CACHE_COORDINATOR_PATH = os.getenv("CACHE_COORDINATOR_PATH", "data/cache/coordinator")
@@ -173,10 +174,8 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
         if not GOOGLE_API_KEY:
             raise ValueError("GOOGLE_API_KEY non trovata. Controlla il file .env.")
 
-        coordinator_model_id = COORDINATOR_MODEL_ID
-
         scout = create_scout_agent()
-        safety_guardian = create_safety_guardian()
+        safety_expert = create_safety_expert()
 
         oggi = date.today()
 
@@ -340,12 +339,12 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             id="travel-team",
             mode=TeamMode.coordinate,
             model=Gemini(
-                id=coordinator_model_id, 
+                id=COORDINATOR_MODEL_ID, 
                 api_key=GOOGLE_API_KEY, 
                 cache_response=True,
                 cache_ttl=3600,
                 cache_dir=CACHE_COORDINATOR_PATH),
-            members=[safety_guardian, scout],
+            members=[safety_expert, scout],
             tools=[
                 ReasoningTools(
                     enable_think=True,

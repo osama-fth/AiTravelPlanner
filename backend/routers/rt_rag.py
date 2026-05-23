@@ -8,24 +8,21 @@ from __future__ import annotations
 
 import os
 import shutil
-import logging
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from dotenv import load_dotenv
 
-from agents.rag_agent import _vector_db, _knowledge_base
+from agents.security_expert_agent import _vector_db, _knowledge_base
 from helpers.document_processor import process_and_embed_document
 
-logger = logging.getLogger(__name__)
+load_dotenv()
 
 router = APIRouter(prefix="/rt_rag")
 
 # Directory
 _current_dir = Path(__file__).resolve().parent.parent
-TEMP_DIR = _current_dir / "temp_uploads"
-PDF_DIR = _current_dir / "documentazione_pdf"
-
-TEMP_DIR.mkdir(exist_ok=True)
+PDF_DIR = _current_dir / os.getenv("PDF_KNOWLEDGE_BASE_PATH", "knowledge_pdf").strip("/")
 PDF_DIR.mkdir(exist_ok=True)
 
 
@@ -39,16 +36,12 @@ async def upload_document(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="Solo file PDF")
 
     raw_name = os.path.basename(file.filename)
-    temp_path = TEMP_DIR / raw_name
     pdf_path = PDF_DIR / raw_name
 
     try:
-        # Salva temporaneamente
-        with temp_path.open("wb") as buffer:
+        # Salva direttamente nella destinazione finale
+        with pdf_path.open("wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
-
-        # Sposta nella destinazione
-        shutil.move(str(temp_path), str(pdf_path))
 
         # Elabora
         result = process_and_embed_document(str(pdf_path), _vector_db, _knowledge_base)
@@ -61,7 +54,6 @@ async def upload_document(file: UploadFile = File(...)):
         }
 
     except Exception as e:
-        if temp_path.exists():
-            temp_path.unlink()
-        logger.error(f"Errore upload: {e}")
+        if pdf_path.exists():
+            pdf_path.unlink()
         raise HTTPException(status_code=500, detail=str(e))

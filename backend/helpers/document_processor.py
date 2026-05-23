@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from dotenv import load_dotenv
 import pymupdf4llm
 from agno.knowledge import Knowledge
 from agno.knowledge.chunking.fixed import FixedSizeChunking
@@ -31,6 +32,8 @@ from agno.knowledge.document import Document
 
 # Logger
 logger = logging.getLogger(__name__)
+
+load_dotenv()
 
 
 # ---------------------------------------------------------------------------
@@ -48,18 +51,20 @@ def extract_paese_from_filename(filename: str) -> str:
 
 
 def ensure_knowledge_dir() -> Path:
-    """Crea la cartella knowledge/ se non esiste."""
+    """Crea la cartella knowledge/ (o quella definita nel .env) se non esiste."""
     current_dir = Path(__file__).resolve().parent.parent
-    knowledge_dir = current_dir / "knowledge"
-    knowledge_dir.mkdir(exist_ok=True)
+    knowledge_folder = os.getenv("KNOWLEDGE_BASE_PATH", "knowledge").strip("/")
+    knowledge_dir = current_dir / knowledge_folder
+    knowledge_dir.mkdir(parents=True, exist_ok=True)
     return knowledge_dir
 
 
 def ensure_pdf_dir() -> Path:
-    """Crea la cartella documentazione_pdf/ se non esiste."""
+    """Crea la cartella knowledge_pdf/ (o quella definita nel .env) se non esiste."""
     current_dir = Path(__file__).resolve().parent.parent
-    pdf_dir = current_dir / "documentazione_pdf"
-    pdf_dir.mkdir(exist_ok=True)
+    pdf_folder = os.getenv("PDF_KNOWLEDGE_BASE_PATH", "knowledge_pdf").strip("/")
+    pdf_dir = current_dir / pdf_folder
+    pdf_dir.mkdir(parents=True, exist_ok=True)
     return pdf_dir
 
 
@@ -335,7 +340,7 @@ def process_and_embed_document(
 
     # Lazy import per evitare dipendenze circolari
     if vector_db is None or knowledge_base is None:
-        from agents.rag_agent import _vector_db, _knowledge_base
+        from agents.security_expert_agent import _vector_db, _knowledge_base
 
         if vector_db is None:
             vector_db = _vector_db
@@ -442,15 +447,15 @@ def process_and_embed_document(
 
 def startup_load_documents() -> None:
     """
-    Carica e indicizza tutti i PDF presenti in documentazione_pdf/ al boot.
+    Carica e indicizza tutti i PDF presenti nella cartella definita nel .env al boot.
     Da chiamare una sola volta al startup dell'applicazione.
     """
-    from agents.rag_agent import _vector_db, _knowledge_base
+    from agents.security_expert_agent import _vector_db, _knowledge_base
 
-    pdf_dir = Path(__file__).resolve().parent.parent / "documentazione_pdf"
+    pdf_dir = ensure_pdf_dir()
 
     if not pdf_dir.exists() or not list(pdf_dir.glob("*.pdf")):
-        logger.debug("[Startup] Nessun PDF trovato in documentazione_pdf/")
+        logger.debug(f"[Startup] Nessun PDF trovato in {pdf_dir.name}/")
         return
 
     pdf_files = sorted(pdf_dir.glob("*.pdf"))

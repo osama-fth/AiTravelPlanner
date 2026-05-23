@@ -6,8 +6,8 @@ Agente specializzato nell'interrogazione di documenti burocratici e sanitari
 
 Stack:
   - Vector DB:  LanceDB (locale, zero-copy, colonnare)
-    - Embedder:   Mistral Embed (free tier)
-    - LLM:        Mistral Small — sintesi del contesto recuperato
+    - Embedder:   Gemini Embedder
+    - LLM:        Groq (es. Llama 3.1) — sintesi del contesto recuperato grezzo
 
 Integrazione:
   - Membro del Team Agno orchestrato dal Coordinator
@@ -132,7 +132,7 @@ if not GROQ_API_KEY:
 
 SAFETY_MODEL_ID = os.getenv("SAFETY_MODEL", "llama-3.1-8b-instant")
 
-def create_safety_guardian() -> Agent:
+def create_safety_expert() -> Agent:
     """
     Crea il Safety Guardian Agent (RAG Expert).
     Usa LanceDB per recuperare i chunk rilevanti e Llama 3.1 per sintetizzarli.

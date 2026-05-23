@@ -2,11 +2,10 @@
 Scout Agent — Booking & Service Scout
 ============================================
 Architettura:
-  - Voli & Hotel:
-      Stadio 1: WebSearchTools  → trova URL rilevanti (backend: brave)
-      Stadio 2: JinaReaderTools → scrape delle pagine per estrarre dati reali
+  - Voli:          Custom Tool `search_flights` (CLI fli) per voli esatti in JSON, fallback su WebSearchTools.
+  - Hotel:         WebSearchTools per ricerca testuale e stime dei prezzi medi (no scraping diretto).
   - Attività/POI:  WebSearchTools → snippet sufficienti per cose da fare/visitare
-  - Meteo:         Open-Meteo (Geocoding + Forecast gratuito, tool custom)
+  - Meteo:         Open-Meteo (Geocoding + Forecast / dati storici climatici gratuiti)
 
 Team Integration:
   - Lo Scout è un Member del Team Agno gestito dal Coordinator.

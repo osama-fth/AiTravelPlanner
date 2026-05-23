@@ -35,8 +35,4 @@ def delete_session(session_id: str):
 
 @router.get("/session-name/{session_id}")
 def get_session_name(session_id: str):
-    """
-    Legge il nome della sessione direttamente dal DB.
-    Evita di istanziare il Team (che richiederebbe `user_id`) solo per leggere un dato.
-    """
     return {"name": get_session_name_only(session_id)}
