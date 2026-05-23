@@ -26,7 +26,7 @@ class CustomSessionSummaryManager:
         if session is None or not session.runs:
             return
 
-        if len(session.runs) % self.every_n_runs != 0 and len(session.runs) != 1 :
+        if len(session.runs) % self.every_n_runs != 0 and (len(session.runs) != 1 or len(session.runs) != 2) :
             return
 
         thread = threading.Thread(

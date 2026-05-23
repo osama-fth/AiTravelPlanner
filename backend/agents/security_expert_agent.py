@@ -17,6 +17,7 @@ Integrazione:
 from __future__ import annotations
 
 import os
+import logging
 from pathlib import Path
 
 from agno.agent import Agent
@@ -30,6 +31,9 @@ from agno.vectordb.distance import Distance
 from dotenv import load_dotenv
 
 load_dotenv()
+
+logger = logging.getLogger("agno-team")
+logger.setLevel(logging.DEBUG)
 
 # ---------------------------------------------------------------------------
 # Percorso sicuro del database vettoriale
@@ -90,7 +94,7 @@ def search_country_knowledge(paese: str, query: str, limit: int = 4) -> str:
     Restituisce "NO_DOCS" se non trova risultati.
     Fai UNA SOLA chiamata.
     """
-    paese_clean = (paese or "").strip()
+    paese_clean = (paese or "").strip().title()
     if not paese_clean:
         return "NO_DOCS"
 
@@ -137,6 +141,7 @@ def create_safety_expert() -> Agent:
     Crea il Safety Guardian Agent (RAG Expert).
     Usa LanceDB per recuperare i chunk rilevanti e Llama 3.1 per sintetizzarli.
     """
+    logger.info("[Safety] Inizializzazione Safety Guardian Agent")
 
     load_dotenv()
 

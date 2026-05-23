@@ -31,7 +31,8 @@ from agno.knowledge.chunking.fixed import FixedSizeChunking
 from agno.knowledge.document import Document
 
 # Logger
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("agno-team")
+logger.setLevel(logging.DEBUG)
 
 load_dotenv()
 
@@ -46,7 +47,7 @@ def extract_paese_from_filename(filename: str) -> str:
     name = filename.replace(".md", "").replace(".pdf", "")
     parts = name.split("_")
     if len(parts) > 1 and parts[0].isalpha():
-        return parts[0].capitalize()
+        return parts[0].title()
     return name.replace("_", " ").title()
 
 
@@ -115,7 +116,7 @@ def _convert_pdf_to_markdown(pdf_path: Path, md_path: Path) -> bool:
         with md_path.open("w", encoding="utf-8") as f:
             f.write(cleaned_text)
 
-        logger.debug(f"[Conversione] Completata. File salvato: {md_path}")
+        logger.info(f"[Conversione] PDF convertito con successo in Markdown. File salvato in: {md_path}")
         return True
     except Exception as e:
         logger.error(f"[Conversione] Errore durante la conversione PDF: {e}")
@@ -146,11 +147,12 @@ def _check_paese_in_db(
             logger.debug("[Blocco 2 LanceDB] Database non esiste ancora. Proceederò con embedding.")
             return False
 
+            paese_clean = paese.title()
         # Ricerca semplice filtrando per metadato paese
         results = vector_db.search(
-            query=f"informazioni su {paese}",
+                query=f"informazioni su {paese}",
             limit=1,
-            filters={"paese": paese},
+                filters={"paese": paese},
         )
 
         if results and len(results) > 0:
@@ -367,7 +369,7 @@ def process_and_embed_document(
     logger.debug(f"[Inizio] Elaborazione documento: {pdf_path.name}")
 
     # Estrai il paese dal nome del file
-    paese = extract_paese_from_filename(pdf_path.name)
+    paese = extract_paese_from_filename(pdf_path.name).title()
     logger.debug(f"[Metadati] Paese estratto: {paese}")
 
     # 2. Blocco 1: Verifica File System

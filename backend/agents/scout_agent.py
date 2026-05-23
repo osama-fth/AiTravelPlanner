@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import logging
 import subprocess
 from datetime import date, timedelta
 from typing import Any
@@ -27,6 +28,8 @@ from agno.tools import tool
 from agno.tools.websearch import WebSearchTools
 from dotenv import load_dotenv
 
+logger = logging.getLogger("agno-team")
+logger.setLevel(logging.DEBUG)
 # ---------------------------------------------------------------------------
 # Configurazione da env
 # ---------------------------------------------------------------------------
@@ -84,6 +87,7 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
         geo_resp.raise_for_status()
         geo_data = geo_resp.json()
     except Exception as exc:
+        logger.error(f"[Meteo] Geocoding fallito: {exc}")
         return f"Geocoding fallito: {exc}. Usa web_search per il meteo."
 
     if not geo_data.get("results"):
@@ -141,6 +145,7 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
                 "_hint": "Dati storici medi (1991). Ignora l'anno e usali come stima stagionale."
             })
         except Exception as exc:
+            logger.error(f"[Meteo] Meteo storico non disponibile: {exc}")
             return f"Meteo storico non disponibile: {exc}. Usa web_search per stimare le medie."
 
     # --- Forecast ---
@@ -157,6 +162,7 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
         wx_resp.raise_for_status()
         wx_data = wx_resp.json()
     except Exception as exc:
+        logger.error(f"[Meteo] Forecast non disponibile: {exc}")
         return f"Meteo non disponibile: {exc}. Usa web_search per stimare le medie del periodo."
 
     if "daily" not in wx_data or not wx_data["daily"].get("time"):
@@ -229,8 +235,10 @@ def search_flights(origin: str, destination: str, departure_date: str, return_da
             return "Dato non rilevato: nessun volo trovato per questa rotta e data."
         return result.stdout
     except subprocess.CalledProcessError as e:
+        logger.error(f"[Voli] Errore CLI voli: {e.stderr}")
         return f"Errore durante la ricerca voli CLI: {e.stderr}"
     except Exception as e:
+        logger.error(f"[Voli] Errore di sistema voli: {e}")
         return f"Errore di sistema nella ricerca voli: {str(e)}"
 
 
@@ -241,6 +249,7 @@ def create_scout_agent() -> Agent:
     """
     Crea e restituisce lo Scout Agent ottimizzato per la deep research.
     """
+    logger.info("[Scout] Inizializzazione Scout Agent")
     load_dotenv()
 
     if not GOOGLE_API_KEY:

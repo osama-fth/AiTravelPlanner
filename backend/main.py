@@ -12,8 +12,6 @@ from routers.rt_rag import router as rag_router
 from helpers.db import init_db
 from helpers.document_processor import startup_load_documents
 
-logger = logging.getLogger(__name__)
-
 # Inizializzazione
 init_db()
 startup_load_documents()

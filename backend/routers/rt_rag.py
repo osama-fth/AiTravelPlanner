@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import logging
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
@@ -15,6 +16,9 @@ from dotenv import load_dotenv
 
 from agents.security_expert_agent import _vector_db, _knowledge_base
 from helpers.document_processor import process_and_embed_document
+
+logger = logging.getLogger("agno")
+logger.setLevel(logging.DEBUG)
 
 load_dotenv()
 
@@ -56,4 +60,5 @@ async def upload_document(file: UploadFile = File(...)):
     except Exception as e:
         if pdf_path.exists():
             pdf_path.unlink()
+        logger.error(f"[Upload] Errore upload documento: {e}")
         raise HTTPException(status_code=500, detail=str(e))

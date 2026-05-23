@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import smtplib
+import logging
 from datetime import date
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -30,6 +31,9 @@ from dotenv import load_dotenv
 
 from agents.scout_agent import create_scout_agent
 from agents.security_expert_agent import create_safety_expert
+
+logger = logging.getLogger("agno-team")
+logger.setLevel(logging.DEBUG)
 
 DB_CONVERSATIONS_PATH = os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db")
 CACHE_COORDINATOR_PATH = os.getenv("CACHE_COORDINATOR_PATH", "data/cache/coordinator")
@@ -98,6 +102,7 @@ def invia_email(
     email_app_password = GMAIL_APP_PASSWORD
 
     if not email_address or not email_app_password:
+        logger.error("[Email] Credenziali SMTP mancanti in .env")
         return (
             "ERRORE: EMAIL_ADDRESS o EMAIL_APP_PASSWORD non configurate nel file .env. "
             "Impossibile procedere con l'invio dell'email."
@@ -150,6 +155,8 @@ def invia_email(
         with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=30) as server:
             server.login(email_address, email_app_password)
             server.sendmail(email_address, destinatario, msg.as_string())
+            
+        logger.info(f"[Email] Inviata con successo a {destinatario}")
 
         return (
             f"Email inviata con successo a {destinatario}!\n"
@@ -157,9 +164,11 @@ def invia_email(
             "Ti consiglio di verificare la posta in arrivo (controlla anche lo spam)."
         )
 
-    except smtplib.SMTPAuthenticationError:
+    except smtplib.SMTPAuthenticationError as e:
+        logger.error(f"[Email] Autenticazione SMTP fallita: {e}")
         return "Autenticazione SMTP fallita. Verifica credenziali e App Password Gmail."
     except Exception as exc:
+        logger.error(f"[Email] Errore imprevisto invio mail: {exc}")
         return f"Errore imprevisto durante l'invio: {exc}"
 
 
@@ -169,6 +178,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
     Tutte le eccezioni sollevate qui bloccano la creazione e vanno gestite a livello UI.
     """
     try:
+        logger.info(f"[Coordinator] Inizializzazione Coordinator Agent per utente {user_id}")
         load_dotenv()
 
         if not GOOGLE_API_KEY:
@@ -377,6 +387,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
 
     except Exception as e:
         error_msg = str(e)
+        logger.error(f"[Coordinator] Inizializzazione fallita: {error_msg}")
         raise RuntimeError(
             f"Impossibile inizializzare il Coordinator Agent: {error_msg}"
         )
