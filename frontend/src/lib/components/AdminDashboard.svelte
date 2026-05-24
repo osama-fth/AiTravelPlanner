@@ -7,15 +7,26 @@
 	import type { UserType } from '$lib/types/userType';
 
 	let users: UserType[] = $state([]);
+	let paesi: { paese: string; numChunk: number }[] = $state([]);
 	let isUploading = $state(false);
 	let uploadDone = $state(false);
 	let fileInput: HTMLInputElement;
 
 	async function loadUsers() {
 		try {
-			const res = await fetch(baseUrl + '/AiTravelPlanner/auth/users');
+			let res = await fetch(baseUrl + '/AiTravelPlanner/auth/users');
 			if (!res.ok) throw new Error('Errore');
 			users = await res.json();
+		} catch (e) {
+			console.error(e);
+		}
+	}
+
+	async function loadPaesi() {
+		try {
+			let res = await fetch(baseUrl + '/AiTravelPlanner/auth/paesi');
+			if (!res.ok) throw new Error('Errore');
+			paesi = await res.json();
 		} catch (e) {
 			console.error(e);
 		}
@@ -27,6 +38,7 @@
 			return;
 		}
 		loadUsers();
+		loadPaesi();
 	});
 
 	async function handleFileUpload(event: Event) {
@@ -56,9 +68,13 @@
 		} finally {
 			isUploading = false;
 			target.value = '';
-			setTimeout(() => { uploadDone = false; }, 2000);
+			setTimeout(() => {
+				uploadDone = false;
+			}, 2000);
 		}
 	}
+
+	$inspect(paesi);
 </script>
 
 <div class="admin-layout">
@@ -120,10 +136,38 @@
 				{/if}
 			</div>
 		</section>
+		<section>
+			<h2>🌍 Paesi indicizzati</h2>
+			<div class="table-wrap">
+				{#if paesi.length === 0}
+					<p>Nessun paese.</p>
+				{:else}
+					<table>
+						<thead>
+							<tr>
+								<th>Paese</th>
+								<th>Numero chunk</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each paesi as p (p.paese)}
+								<tr>
+									<td>{p.paese}</td>
+									<td>{p.numChunk}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				{/if}
+			</div>
+		</section>
 	</main>
 </div>
 
 <style>
+    *{
+        font-family: 'system-ui', serif;
+    }
 	.admin-layout {
 		display: flex;
 		flex-direction: column;
@@ -160,7 +204,6 @@
 		color: #666;
 		border-radius: 6px;
 		cursor: pointer;
-		font-family: inherit;
 	}
 
 	header button:hover {

@@ -1,9 +1,13 @@
 import sqlite3
 import bcrypt
 import os
+import json
+import lancedb
 from helpers.db import init_db
 
 DB_USER_PATH = os.getenv("DB_USER_PATH", "data/user.db")
+VECTOR_DB_PATH = os.getenv("VECTOR_DB_PATH", "data/lancedb")
+VECTOR_DB_TABLE = os.getenv("VECTOR_DB_TABLE", "viaggiare_sicuri")
 
 
 def creazione_utente(ruolo: str, nome: str, cognome: str, email: str, password_hash: str):
@@ -64,3 +68,25 @@ def elenco_utenti():
         for r in rows
     ]
 
+
+def elenco_paesi():
+    db = lancedb.connect(VECTOR_DB_PATH)
+    table = db.open_table(VECTOR_DB_TABLE)
+    rows = table.to_arrow().to_pylist()
+
+    conteggi = {}
+
+    for row in rows:
+        payload = row.get("payload")
+        if not payload:
+            continue
+
+        data = json.loads(payload)
+        meta = data.get("meta_data") or {}
+        paese = meta.get("paese")
+        if not paese:
+            continue
+
+        conteggi[paese] = conteggi.get(paese, 0) + 1
+
+    return [{"paese": p, "numChunk": conteggi[p]} for p in sorted(conteggi)]
