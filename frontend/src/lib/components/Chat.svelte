@@ -20,6 +20,22 @@
 	let toastVisible = $state(false);
 	let toastTimeout: ReturnType<typeof setTimeout> | null = null;
 
+	const fraseCaricamento = [
+		'Stiamo ricercando il viaggio giusto per te...',
+		'Alla ricerca delle soluzioni migliori...',
+		'Analizzando le migliori destinazioni...',
+		'Ancora qualche secondo, quasi pronti...',
+		'Elaborando le tue preferenze...',
+		'Cercando le offerte più convenienti...',
+		'Preparando il viaggio perfetto...',
+		'Consultando le guide di viaggio...',
+		'Verificando disponibilità e prezzi...'
+	];
+
+	let indicefraseAttuale = $state(0);
+	let fraseAttuale = $derived(fraseCaricamento[indicefraseAttuale]);
+	let timerFrase: ReturnType<typeof setInterval> | null = null;
+
 	async function scrollToBottom() {
 		await tick();
 		if (chatContainer) {
@@ -113,10 +129,25 @@
 		textareaEl.style.height = `${textareaEl.scrollHeight}px`;
 	}
 
-	// Scroll quando arrivano nuovi messaggi
 	$effect(() => {
 		storeConversation.messages.length;
 		scrollToBottom();
+	});
+
+	$effect(() => {
+		if (storeConversation.loading) {
+			if (!timerFrase) {
+				indicefraseAttuale = Math.floor(Math.random() * fraseCaricamento.length);
+				timerFrase = setInterval(() => {
+					indicefraseAttuale = Math.floor(Math.random() * fraseCaricamento.length);
+				}, 4000);
+			}
+		} else {
+			if (timerFrase) {
+				clearInterval(timerFrase);
+				timerFrase = null;
+			}
+		}
 	});
 </script>
 
@@ -149,7 +180,7 @@
 					<div class="message-row assistant">
 						<div class="avatar assistant-avatar"><PlaneIcon /></div>
 						<div class="bubble assistant typing">
-							<span></span><span></span><span></span>
+							<span class="typing-text">{fraseAttuale}</span>
 						</div>
 					</div>
 				{/if}
@@ -297,7 +328,7 @@
 		margin: 0 auto;
 	}
 
-	/* Typing indicator */
+
 	.message-row {
 		display: flex;
 		align-items: flex-start;
@@ -322,30 +353,33 @@
 	}
 
 	.bubble.assistant.typing {
-		background: #111118;
+		background: linear-gradient(135deg, #111118 0%, #0f0f18 100%);
 		border: 1px solid #2a2a3a;
 		padding: 1rem 1.25rem;
 		border-radius: 16px;
 		border-top-left-radius: 4px;
 		display: flex;
-		gap: 5px;
 		align-items: center;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 	}
 
-	.bubble.assistant.typing span {
-		width: 6px;
-		height: 6px;
-		border-radius: 50%;
-		background: #e8d5a3;
-		animation: bounce 1.2s infinite;
-		opacity: 0.6;
+	.typing-text {
+		color: #d0d0e0;
+		font-size: 0.95rem;
+		line-height: 1.5;
+		animation: fadeInOut 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 	}
 
-	.bubble.assistant.typing span:nth-child(2) {
-		animation-delay: 0.2s;
-	}
-	.bubble.assistant.typing span:nth-child(3) {
-		animation-delay: 0.4s;
+	@keyframes fadeInOut {
+		0% {
+			opacity: 0.3;
+		}
+		50% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0.8;
+		}
 	}
 
 	@keyframes bounce {
@@ -467,7 +501,6 @@
 		padding: 0.85rem 1.1rem;
 		border-radius: 12px;
 		font-size: 0.95rem;
-		box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 		z-index: 10;
 	}
 </style>

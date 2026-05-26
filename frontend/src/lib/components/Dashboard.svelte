@@ -421,7 +421,6 @@
 		background: #17172a ;
 		border-color: #e8d5a340;
 		color: #e8d5a3;
-		box-shadow: 0 2px 8px rgba(232, 213, 163, 0.1);
 	}
 
 	.session-dot {
@@ -509,7 +508,6 @@
 		font-size: 0.75rem;
 		font-weight: 700;
 		flex-shrink: 0;
-		box-shadow: 0 2px 8px rgba(232, 213, 163, 0.15);
 	}
 
 	.user-details {
@@ -627,7 +625,6 @@
 	.delete-btn:hover {
 		background:  #3a0f0f;
 		border-color: #8a3030;
-		box-shadow: 0 4px 12px rgba(208, 70, 60, 0.2);
 	}
 
 	.logout-btn {

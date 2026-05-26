@@ -355,7 +355,6 @@
 
 	input:focus {
 		border-color: #e8d5a3;
-		box-shadow: 0 0 0 3px rgba(232, 213, 163, 0.1);
 		background: #131318;
 	}
 
@@ -400,8 +399,7 @@
 		font-weight: 700;
 		cursor: pointer;
 		transition:
-			all 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-			box-shadow 0.25s;
+			all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 		display: flex;
 		align-items: center;
 		justify-content: center;

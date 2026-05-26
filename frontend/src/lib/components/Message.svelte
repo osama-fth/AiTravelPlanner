@@ -105,7 +105,6 @@
 		flex-shrink: 0;
 		margin-top: 2px;
 		font-weight: 700;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 	}
 
 	.assistant-avatar {
@@ -175,14 +174,12 @@
 		border: 1px solid #2a2a3a;
 		color: #d0d0e0;
 		border-top-left-radius: 4px;
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 	}
 
 	.bubble.assistant.alert {
 		background: #150a0c 100%;
 		border: 1px solid #5a2a30;
 		color: #f0c6cc;
-		box-shadow: 0 4px 12px rgba(208, 70, 60, 0.1);
 	}
 
 	.bubble.user {
