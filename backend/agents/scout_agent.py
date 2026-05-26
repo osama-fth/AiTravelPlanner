@@ -208,7 +208,6 @@ def search_flights(origin: str, destination: str, departure_date: str, return_da
     - Imposta sempre voli diretti (max_stops='0') di default. Imposta 'ECONOMY' di default.
     """
     try:
-        # Prepara gli argomenti nativi della CLI per un output strutturato e ottimizzato
         cmd = [
             "fli", "flights", origin, destination, departure_date,
             "--format", "json",
@@ -256,9 +255,6 @@ def create_scout_agent() -> Agent:
     model_id = SCOUT_MODEL_ID
     oggi_str = date.today().isoformat()
 
-    # -- Tool Instances --
-    # Brave: meno filtri anti-bot di Google, restituisce spesso link diretti
-    # a compagnie aeree e OTA che Jina riesce a leggere.
     web_search = WebSearchTools(
         enable_search=True,
         enable_news=False,
@@ -266,7 +262,6 @@ def create_scout_agent() -> Agent:
         fixed_max_results=10,
     )
 
-    # -- Prompt strutturato con framework COSTAR --
     costar_instructions = [
         (
             "[CONTEXT]\n"
@@ -285,7 +280,7 @@ def create_scout_agent() -> Agent:
             "  - Se chiede meteo e attività → restituisci SOLO meteo e attività."
             "\n"
             "PROCESSO OBBLIGATORIO PER VOLI:\n"
-            "1. Usa il tool `search_flights`. Limita i risultati a 10 migliori voli ordinati per prezzo e che non siano duplicati.\n"
+            "1. Usa il tool `search_flights`. Limita i risultati ai migliori voli ordinati per prezzo e che non siano duplicati. Offri sempre 2/3 opzioni per l'andata e per il ritorno.\n"
             "2. Restituisci i voli SEMPRE e SOLO in formato JSON Array. Sia ANDATA che RITORNO se presente\n"
             "\n"
             "PROCESSO OBBLIGATORIO PER HOTEL:\n"

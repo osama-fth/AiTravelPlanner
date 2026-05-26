@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import Message from '$lib/components/Message.svelte';
 	import { storeLoggedUser } from '$lib/store/storeUser.svelte';
 	import { storeConversation, PERSISTED_STATUSES } from '$lib/store/storeConversation.svelte';
@@ -21,20 +21,22 @@
 	let toastTimeout: ReturnType<typeof setTimeout> | null = null;
 
 	const fraseCaricamento = [
-		'Stiamo ricercando il viaggio giusto per te...',
-		'Alla ricerca delle soluzioni migliori...',
-		'Analizzando le migliori destinazioni...',
-		'Ancora qualche secondo, quasi pronti...',
-		'Elaborando le tue preferenze...',
-		'Cercando le offerte più convenienti...',
-		'Preparando il viaggio perfetto...',
-		'Consultando le guide di viaggio...',
-		'Verificando disponibilità e prezzi...'
+		'Stiamo elaborando la tua richiesta...',
+		'Un momento, stiamo processando...',
+		'Analizziamo il tuo messaggio...',
+		'Cercando la risposta migliore...',
+		'Stiamo riflettendo sulla tua domanda...',
+		'Elaborazione in corso...',
+		'Attendiamo un istante...',
+		'Stiamo raccogliendo le informazioni...',
+		'Processamento in corso...'
 	];
 
 	let indicefraseAttuale = $state(0);
 	let fraseAttuale = $derived(fraseCaricamento[indicefraseAttuale]);
 	let timerFrase: ReturnType<typeof setInterval> | null = null;
+	let timerTitolo: ReturnType<typeof setInterval> | null = null;
+	const titoloRefreshMs = 30000; // 30 sec
 
 	async function scrollToBottom() {
 		await tick();
@@ -129,6 +131,15 @@
 		textareaEl.style.height = `${textareaEl.scrollHeight}px`;
 	}
 
+	async function refreshTitolo() {
+		const sessionId = storeConversation.currentSessionId;
+		if (!sessionId) return;
+		const llmName = await storeConversation.fetchSessionName(sessionId);
+		if (llmName && llmName !== titolo) {
+			titolo = llmName;
+		}
+	}
+
 	$effect(() => {
 		storeConversation.messages.length;
 		scrollToBottom();
@@ -148,6 +159,18 @@
 				timerFrase = null;
 			}
 		}
+	});
+
+	$effect(() => {
+		if (!timerTitolo) {
+			refreshTitolo();
+			timerTitolo = setInterval(refreshTitolo, titoloRefreshMs);
+		}
+	});
+
+	onDestroy(() => {
+		if (timerFrase) clearInterval(timerFrase);
+		if (timerTitolo) clearInterval(timerTitolo);
 	});
 </script>
 
@@ -284,26 +307,26 @@
 	.empty-icon {
 		font-size: 3rem;
 		opacity: 0.4;
-        animation: fly 2s ease-in-out infinite;
+		animation: fly 2s ease-in-out infinite;
 	}
 
-    @keyframes fly {
-        0% {
-            transform: translateY(12px);
-        }
-        25% {
-            transform: translateY(0);
-        }
-        50% {
-            transform: translateY(12px);
-        }
-        75% {
-            transform: translateY(0);
-        }
-        100% {
-            transform: translateY(12px);
-        }
-    }
+	@keyframes fly {
+		0% {
+			transform: translateY(12px);
+		}
+		25% {
+			transform: translateY(0);
+		}
+		50% {
+			transform: translateY(12px);
+		}
+		75% {
+			transform: translateY(0);
+		}
+		100% {
+			transform: translateY(12px);
+		}
+	}
 
 	.empty-title {
 		font-family: 'system-ui', serif;
@@ -327,7 +350,6 @@
 		width: 70%;
 		margin: 0 auto;
 	}
-
 
 	.message-row {
 		display: flex;
