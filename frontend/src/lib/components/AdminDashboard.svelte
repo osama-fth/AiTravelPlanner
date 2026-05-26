@@ -3,6 +3,11 @@
 	import { goto } from '$app/navigation';
 	import { storeLoggedUser } from '$lib/store/storeUser.svelte';
 	import PlaneIcon from './icons/PlaneIcon.svelte';
+	import DocumentIcon from './icons/DocumentIcon.svelte';
+	import UsersIcon from './icons/UsersIcon.svelte';
+	import GlobeIcon from './icons/GlobeIcon.svelte';
+	import CheckIcon from './icons/CheckIcon.svelte';
+	import ChevronLeftIcon from './icons/ChevronLeftIcon.svelte';
 	import { baseUrl } from '$lib/constants';
 	import type { UserType } from '$lib/types/userType';
 
@@ -79,16 +84,29 @@
 
 <div class="admin-layout">
 	<header>
-		<div>
-			<PlaneIcon />
-			<h1>Admin</h1>
+		<div class="header-brand">
+			<button class="back-btn" onclick={() => goto('/dashboard')} aria-label="Torna a Chat">
+				<ChevronLeftIcon />
+			</button>
+			<div class="brand-content">
+				<div class="brand-icon">
+					<PlaneIcon />
+				</div>
+				<h1>Pannello Amministrazione</h1>
+			</div>
 		</div>
-		<button onclick={() => goto('/dashboard')}>← Chat</button>
 	</header>
 
 	<main>
-		<section>
-			<h2>📄 Carica Documento</h2>
+		<section class="section-box">
+			<div class="section-header">
+				<div class="section-title-group">
+					<div class="section-icon doc-icon">
+						<DocumentIcon />
+					</div>
+					<h2>Indicizza nuovo Paese</h2>
+				</div>
+			</div>
 			<div class="upload-area">
 				<input
 					type="file"
@@ -97,25 +115,39 @@
 					style="display: none;"
 					accept=".pdf,.md"
 				/>
-				<button onclick={() => fileInput.click()} disabled={isUploading}>
+				<button
+					class="upload-btn"
+					onclick={() => fileInput.click()}
+					disabled={isUploading}
+					aria-label="Carica documento"
+				>
 					{#if isUploading}
 						<span class="spinner"></span>
+						<span>Caricamento...</span>
 					{:else if uploadDone}
-						✓
+						<CheckIcon />
+						<span>Caricato</span>
 					{:else}
-						📤 Scegli
+						<span>Scegli File</span>
 					{/if}
 				</button>
 			</div>
 		</section>
 
-		<section>
-			<h2>👥 Utenti</h2>
+		<section class="section-box">
+			<div class="section-header">
+				<div class="section-title-group">
+					<div class="section-icon users-icon">
+						<UsersIcon />
+					</div>
+					<h2>Utenti</h2>
+				</div>
+			</div>
 			<div class="table-wrap">
 				{#if users.length === 0}
-					<p>Nessun utente.</p>
+					<p class="empty-msg">Nessun utente registrato</p>
 				{:else}
-					<table>
+					<table class="data-table">
 						<thead>
 							<tr>
 								<th>Nome</th>
@@ -125,10 +157,14 @@
 						</thead>
 						<tbody>
 							{#each users as u (u.id_utente)}
-								<tr>
+								<tr class="table-row">
 									<td>{u.nome} {u.cognome}</td>
 									<td>{u.email}</td>
-									<td><span class="badge" class:admin={u.ruolo === 'admin'}>{u.ruolo}</span></td>
+									<td
+										><span class="role-badge" class:admin-badge={u.ruolo === 'admin'}
+											>{u.ruolo}</span
+										></td
+									>
 								</tr>
 							{/each}
 						</tbody>
@@ -136,24 +172,34 @@
 				{/if}
 			</div>
 		</section>
-		<section>
-			<h2>🌍 Paesi indicizzati</h2>
+
+		<section class="section-box">
+			<div class="section-header">
+				<div class="section-title-group">
+					<div class="section-icon globe-icon">
+						<GlobeIcon />
+					</div>
+					<h2>Paesi Indicizzati</h2>
+				</div>
+			</div>
 			<div class="table-wrap">
 				{#if paesi.length === 0}
-					<p>Nessun paese.</p>
+					<p class="empty-msg">Nessun paese indicizzato</p>
 				{:else}
-					<table>
+					<table class="data-table">
 						<thead>
 							<tr>
 								<th>Paese</th>
-								<th>Numero chunk</th>
+								<th>Chunk Indicizzati</th>
 							</tr>
 						</thead>
 						<tbody>
 							{#each paesi as p (p.paese)}
-								<tr>
+								<tr class="table-row">
 									<td>{p.paese}</td>
-									<td>{p.numChunk}</td>
+									<td>
+										<span class="chunk-badge">{p.numChunk}</span>
+									</td>
 								</tr>
 							{/each}
 						</tbody>
@@ -165,99 +211,207 @@
 </div>
 
 <style>
-    *{
-        font-family: 'system-ui', serif;
-    }
+	* {
+		font-family:
+			-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+	}
+
 	.admin-layout {
 		display: flex;
 		flex-direction: column;
 		height: 100vh;
 		background: #0a0a0f;
 		color: #e8e8f0;
+		overflow: hidden;
 	}
 
 	header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 1rem 2rem;
 		background: #0d0d14;
 		border-bottom: 1px solid #1e1e2e;
+		padding: 1.5rem 2rem;
+		flex-shrink: 0;
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 	}
 
-	header div {
+	.header-brand {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
-		color: #e8d5a3;
+		gap: 1.5rem;
+		max-width: 1400px;
+		margin: 0 auto;
+		width: 100%;
 	}
 
-	header h1 {
-		margin: 0;
-		font-size: 1.2rem;
-	}
-
-	header button {
-		padding: 0.5rem 1rem;
+	.back-btn {
+		width: 40px;
+		height: 40px;
 		background: transparent;
 		border: 1px solid #2a2a3a;
-		color: #666;
-		border-radius: 6px;
+		border-radius: 10px;
+		color: #888;
 		cursor: pointer;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		transition: all 0.25s;
+		flex-shrink: 0;
 	}
 
-	header button:hover {
+	.back-btn:hover {
 		border-color: #e8d5a3;
 		color: #e8d5a3;
+		background: #111118;
+	}
+
+	.brand-content {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+
+	.brand-icon {
+		width: 40px;
+		height: 40px;
+		background: #d4c18a;
+		border-radius: 10px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: #0a0a0f;
+	}
+
+	.brand-content h1 {
+		margin: 0;
+		font-size: 1.3rem;
+		font-weight: 700;
+		color: #e8d5a3;
+		letter-spacing: -0.01em;
 	}
 
 	main {
 		flex: 1;
-		padding: 2rem;
 		overflow-y: auto;
+		padding: 2rem;
 		display: flex;
 		flex-direction: column;
 		gap: 2rem;
+		max-width: 1400px;
+		margin: 0 auto;
+		width: 100%;
+		scrollbar-width: thin;
+		scrollbar-color: #2a2a3a transparent;
 	}
 
-	section {
-		background: #0d0d14;
+	main::-webkit-scrollbar {
+		width: 6px;
+	}
+
+	main::-webkit-scrollbar-track {
+		background: transparent;
+	}
+
+	main::-webkit-scrollbar-thumb {
+		background: #2a2a3a;
+		border-radius: 3px;
+	}
+
+	.section-box {
+		background: #111118;
 		border: 1px solid #1e1e2e;
-		border-radius: 8px;
-		padding: 1.5rem;
+		border-radius: 16px;
+		padding: 2rem;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+		animation: fadeInUp 0.4s ease-out;
 	}
 
-	section h2 {
-		margin: 0 0 1rem 0;
-		font-size: 1.1rem;
+	@keyframes fadeInUp {
+		from {
+			opacity: 0;
+			transform: translateY(16px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+
+	.section-header {
+		margin-bottom: 1.5rem;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.section-title-group {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+
+	.section-icon {
+		width: 36px;
+		height: 36px;
+		border-radius: 10px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 1.2rem;
+		flex-shrink: 0;
+		color: #0a0a0f;
+	}
+
+	.doc-icon {
+		background: #c89760;
+	}
+
+	.users-icon {
+		background: #5a9fb8;
+	}
+
+	.globe-icon {
+		background: #6ab9a6;
+	}
+
+	.section-box h2 {
+		margin: 0;
+		font-size: 1.25rem;
 		color: #e8d5a3;
+		font-weight: 700;
+		letter-spacing: -0.01em;
 	}
 
 	.upload-area {
 		display: flex;
 		gap: 1rem;
+		flex-wrap: wrap;
 	}
 
-	.upload-area button {
-		padding: 1rem 2rem;
-		background: #e8d5a3;
+	.upload-btn {
+		padding: 1rem 1.5rem;
+		background: #d4c18a;
 		color: #0a0a0f;
 		border: none;
-		border-radius: 6px;
+		border-radius: 10px;
 		cursor: pointer;
 		font-size: 1rem;
-		font-weight: 600;
+		font-weight: 700;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		min-width: 100px;
+		gap: 0.6rem;
+		min-width: 140px;
+		transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 	}
 
-	.upload-area button:hover:not(:disabled) {
-		background: #d4c18a;
+	.upload-btn:hover:not(:disabled) {
+		transform: translateY(-2px);
 	}
 
-	.upload-area button:disabled {
+	.upload-btn:active:not(:disabled) {
+		transform: translateY(0);
+	}
+
+	.upload-btn:disabled {
 		opacity: 0.6;
 		cursor: not-allowed;
 	}
@@ -265,10 +419,11 @@
 	.spinner {
 		width: 16px;
 		height: 16px;
-		border: 2px solid #0a0a0f;
-		border-top: 2px solid #d4c18a;
+		border: 2.5px solid rgba(10, 10, 15, 0.3);
+		border-top-color: #0a0a0f;
 		border-radius: 50%;
 		animation: spin 0.8s linear infinite;
+		display: inline-block;
 	}
 
 	@keyframes spin {
@@ -277,46 +432,78 @@
 		}
 	}
 
-	.table-wrap {
-		overflow-x: auto;
+	.empty-msg {
+		color: #555;
+		font-size: 0.95rem;
+		padding: 2rem 0;
+		text-align: center;
+		margin: 0;
 	}
 
-	table {
+	.table-wrap {
+		overflow-x: auto;
+		border-radius: 10px;
+		border: 1px solid #1a1a28;
+	}
+
+	.data-table {
 		width: 100%;
 		border-collapse: collapse;
-		font-size: 0.9rem;
+		font-size: 0.95rem;
+	}
+
+	thead tr {
+		background: #111118;
+		border-bottom: 2px solid #1e1e2e;
 	}
 
 	th {
-		background: #111118;
-		padding: 0.75rem;
+		padding: 1rem;
 		text-align: left;
-		color: #666;
-		font-weight: 600;
+		color: #888;
+		font-weight: 700;
 		text-transform: uppercase;
-		font-size: 0.7rem;
+		letter-spacing: 0.08em;
+		font-size: 0.8rem;
 	}
 
-	td {
-		padding: 0.75rem;
+	.table-row {
 		border-bottom: 1px solid #1a1a28;
-		color: #c0c0d8;
+		transition: background-color 0.2s;
 	}
 
-	tr:hover td {
+	.table-row:hover {
 		background: #14141f;
 	}
 
-	.badge {
-		padding: 0.25rem 0.5rem;
-		border-radius: 4px;
-		font-size: 0.7rem;
-		background: #1a1a2e;
-		color: #999;
+	td {
+		padding: 1rem;
+		color: #c0c0d8;
 	}
 
-	.badge.admin {
-		background: #2a2a5a;
-		color: #b0b0ff;
+	.role-badge,
+	.chunk-badge {
+		display: inline-block;
+		padding: 0.4rem 0.8rem;
+		border-radius: 8px;
+		font-size: 0.8rem;
+		font-weight: 600;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+	}
+
+	.role-badge {
+		background: #1a1a2e;
+		color: #b0b0c8;
+	}
+
+	.role-badge.admin-badge {
+		background: linear-gradient(135deg, #4a3a6a 0%, #3a2a5a 100%);
+		color: #d8b8ff;
+	}
+
+	.chunk-badge {
+		background: #1e2e2a;
+		color: #a8d8c8;
 	}
 </style>

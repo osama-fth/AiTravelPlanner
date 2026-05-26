@@ -253,7 +253,26 @@
 	.empty-icon {
 		font-size: 3rem;
 		opacity: 0.4;
+        animation: fly 2s ease-in-out infinite;
 	}
+
+    @keyframes fly {
+        0% {
+            transform: translateY(12px);
+        }
+        25% {
+            transform: translateY(0);
+        }
+        50% {
+            transform: translateY(12px);
+        }
+        75% {
+            transform: translateY(0);
+        }
+        100% {
+            transform: translateY(12px);
+        }
+    }
 
 	.empty-title {
 		font-family: 'system-ui', serif;
