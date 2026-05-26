@@ -109,14 +109,14 @@
 	}
 
 	.assistant-avatar {
-		background: linear-gradient(135deg, #1e1e2e 0%, #15151f 100%);
+		background: #15151f;
 		border: 2px solid #e8d5a3;
 		color: #e8d5a3;
 		font-size: 1.1rem;
 	}
 
 	.user-avatar {
-		background: linear-gradient(135deg, #e8d5a3 0%, #d4c18a 100%);
+		background: #d4c18a 100%;
 		color: #0a0a0f;
 		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
 			sans-serif;
@@ -133,7 +133,7 @@
 	}
 
 	.reasoning {
-		background: linear-gradient(135deg, #0f0f18 0%, #0c0c14 100%);
+		background: #0c0c14 100%;
 		border: 1px dashed #3a3a4a;
 		border-radius: 10px;
 		padding: 0.75rem 1rem;
@@ -171,7 +171,7 @@
 	}
 
 	.bubble.assistant {
-		background: linear-gradient(135deg, #111118 0%, #0f0f18 100%);
+		background:  #0f0f18 100%;
 		border: 1px solid #2a2a3a;
 		color: #d0d0e0;
 		border-top-left-radius: 4px;
@@ -179,14 +179,14 @@
 	}
 
 	.bubble.assistant.alert {
-		background: linear-gradient(135deg, #1a0f12 0%, #150a0c 100%);
+		background: #150a0c 100%;
 		border: 1px solid #5a2a30;
 		color: #f0c6cc;
 		box-shadow: 0 4px 12px rgba(208, 70, 60, 0.1);
 	}
 
 	.bubble.user {
-		background: linear-gradient(135deg, #e8d5a3 0%, #d4c18a 100%);
+		background: #d4c18a 100%;
 		color: #0a0a0f;
 		border-top-right-radius: 4px;
 		font-weight: 500;
@@ -254,7 +254,7 @@
 	}
 
 	.content.markdown :global(pre) {
-		background: linear-gradient(135deg, #0f0f18 0%, #0c0c14 100%);
+		background: #0c0c14 100%;
 		padding: 1rem;
 		border-radius: 10px;
 		overflow-x: auto;

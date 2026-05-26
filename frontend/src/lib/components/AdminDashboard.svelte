@@ -498,7 +498,7 @@
 	}
 
 	.role-badge.admin-badge {
-		background: linear-gradient(135deg, #4a3a6a 0%, #3a2a5a 100%);
+		background: #3a2a5a ;
 		color: #d8b8ff;
 	}
 

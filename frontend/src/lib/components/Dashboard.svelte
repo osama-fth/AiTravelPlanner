@@ -240,7 +240,7 @@
 	.sidebar {
 		width: 280px;
 		min-width: 280px;
-		background: linear-gradient(180deg, #0d0d14 0%, #0a0a0f 100%);
+		background: #0a0a0f ;
 		border-right: 1px solid #1e1e2e;
 		display: flex;
 		flex-direction: column;
@@ -276,14 +276,13 @@
 	.brand-icon-container {
 		width: 32px;
 		height: 32px;
-		background: linear-gradient(135deg, #e8d5a3 0%, #d4c18a 100%);
+		background: #d4c18a;
 		border-radius: 10px;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		color: #0a0a0f;
 		flex-shrink: 0;
-		box-shadow: 0 4px 12px rgba(232, 213, 163, 0.2);
 	}
 
 	.brand-name {
@@ -419,7 +418,7 @@
 	}
 
 	.session-btn.active {
-		background: linear-gradient(135deg, #1a1a2e 0%, #17172a 100%);
+		background: #17172a ;
 		border-color: #e8d5a340;
 		color: #e8d5a3;
 		box-shadow: 0 2px 8px rgba(232, 213, 163, 0.1);
@@ -489,7 +488,6 @@
 		flex-direction: column;
 		gap: 0.75rem;
 		flex-shrink: 0;
-		background: linear-gradient(180deg, transparent 0%, rgba(232, 213, 163, 0.02) 100%);
 	}
 
 	.user-info {
@@ -503,7 +501,7 @@
 		width: 32px;
 		height: 32px;
 		border-radius: 50%;
-		background: linear-gradient(135deg, #e8d5a3 0%, #d4c18a 100%);
+		background: #d4c18a;
 		color: #0a0a0f;
 		display: flex;
 		align-items: center;
@@ -564,7 +562,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.6rem;
-		background: linear-gradient(135deg, rgba(208, 70, 60, 0.08), rgba(208, 70, 60, 0.04));
+		background: rgba(208, 70, 60, 0.04);
 		border: 1px solid #5a2a25;
 		border-radius: 10px;
 		padding: 0.85rem;
@@ -613,7 +611,7 @@
 	}
 
 	.delete-btn {
-		background: linear-gradient(135deg, #3a1010, #2a0a0a);
+		background: #2a0a0a;
 		border: 1px solid #5a2020;
 		border-radius: 8px;
 		color: #f08080;
@@ -627,7 +625,7 @@
 	}
 
 	.delete-btn:hover {
-		background: linear-gradient(135deg, #4a1818, #3a0f0f);
+		background:  #3a0f0f;
 		border-color: #8a3030;
 		box-shadow: 0 4px 12px rgba(208, 70, 60, 0.2);
 	}
