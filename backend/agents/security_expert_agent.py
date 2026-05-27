@@ -90,13 +90,16 @@ def search_country_knowledge(paese: str, query: str, limit: int = 10) -> str:
     """
     Cerca informazioni su sicurezza, salute e visti nella knowledge base ufficiale.
     ESTRAI il NOME DEL PAESE in italiano dalla richiesta dell'utente e passalo al parametro 'paese'.
+    Il parametro 'paese' deve contenere SOLO la nazione, senza citta.
     Formula una 'query' compatta.
     Restituisce "NO_DOCS" se non trova risultati.
-    Fai UNA SOLA chiamata.
+    Evita chiamate ridondanti.
     """
     paese_clean = (paese or "").strip().title()
     if not paese_clean:
         return "NO_DOCS"
+
+    limit = max(1, min(limit, 8))
 
     try:
         results = _vector_db.search(
@@ -156,7 +159,7 @@ def create_safety_expert() -> Agent:
         search_knowledge=True,
         add_search_knowledge_instructions=False,
         tools=[search_country_knowledge],
-        tool_call_limit=2,
+        tool_call_limit=3,
         retries=3,
         exponential_backoff=True,
         instructions=[
@@ -171,6 +174,13 @@ def create_safety_expert() -> Agent:
                 "Fornire al Coordinator un report basato ESCLUSIVAMENTE sui documenti estratti dal tool.\n"
                 "Se il tool restituisce 'NO_DOCS', scrivi SOLO: 'NESSUN DATO IN KNOWLEDGE per [PAESE]'.\n"
                 "Vietato usare conoscenza personale."
+            ),
+            (
+                "[TOOL]\n"
+                "Quando chiami search_country_knowledge, il parametro 'paese' deve contenere solo il nome "
+                "della nazione in italiano (es. 'Francia'), mai una citta o una combinazione come 'Parigi, Francia'. "
+                "Se l'utente indica una citta, deduci il paese e usa solo quello nel filtro. "
+                "Fai al massimo 3 chiamate al tool, evitando duplicati. Ogni query deve essere compatta."
             ),
             (
                 "[STYLE]\n"
