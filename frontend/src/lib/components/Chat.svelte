@@ -21,15 +21,15 @@
 	let toastTimeout: ReturnType<typeof setTimeout> | null = null;
 
 	const fraseCaricamento = [
-		'Stiamo elaborando la tua richiesta...',
-		'Un momento, stiamo processando...',
-		'Analizziamo il tuo messaggio...',
-		'Cercando la risposta migliore...',
-		'Stiamo riflettendo sulla tua domanda...',
-		'Elaborazione in corso...',
-		'Attendiamo un istante...',
-		'Stiamo raccogliendo le informazioni...',
-		'Processamento in corso...'
+		'Stiamo elaborando la tua richiesta',
+		'Un momento, stiamo processando',
+		'Analizziamo il tuo messaggio',
+		'Cercando la risposta migliore',
+		'Stiamo riflettendo sulla tua domanda',
+		'Elaborazione in corso',
+		'Attendiamo un istante',
+		'Stiamo raccogliendo le informazioni',
+		'Processamento in corso'
 	];
 
 	let indicefraseAttuale = $state(0);
@@ -138,7 +138,7 @@
 		if (llmName && llmName !== titolo) {
 			titolo = llmName;
 		}
-        storeConversation.fetchSessions(storeLoggedUser.user.id_utente!);
+		storeConversation.fetchSessions(storeLoggedUser.user.id_utente!);
 	}
 
 	$effect(() => {
@@ -205,6 +205,9 @@
 						<div class="avatar assistant-avatar"><PlaneIcon /></div>
 						<div class="bubble assistant typing">
 							<span class="typing-text">{fraseAttuale}</span>
+							<span class="dots-1">.</span>
+							<span class="dots-2">.</span>
+							<span class="dots-3">.</span>
 						</div>
 					</div>
 				{/if}
@@ -262,6 +265,10 @@
 		backdrop-filter: blur(12px);
 		background: rgba(10, 10, 15, 0.8);
 		flex-shrink: 0;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        
 	}
 
 	.chat-title {
@@ -376,7 +383,7 @@
 	}
 
 	.bubble.assistant.typing {
-		background: linear-gradient(135deg, #111118 0%, #0f0f18 100%);
+		background:  #0f0f18;
 		border: 1px solid #2a2a3a;
 		padding: 1rem 1.25rem;
 		border-radius: 16px;
@@ -384,6 +391,7 @@
 		display: flex;
 		align-items: center;
 		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        animation: pulse 1.5s ease-in-out infinite;
 	}
 
 	.typing-text {
@@ -526,4 +534,41 @@
 		font-size: 0.95rem;
 		z-index: 10;
 	}
+	@keyframes dots-loading {
+		0%,
+		60%,
+		100% {
+			opacity: 0.3;
+		}
+		30% {
+			opacity: 1;
+		}
+	}
+
+	.dots-1 {
+		animation: dots-loading 1.2s infinite;
+		animation-delay: 0s;
+	}
+
+	.dots-2 {
+		animation: dots-loading 1.2s infinite;
+		animation-delay: 0.2s;
+	}
+
+	.dots-3 {
+		animation: dots-loading 1.2s infinite;
+		animation-delay: 0.4s;
+	}
+
+    @keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+    50% {
+        opacity: 0.7;
+        box-shadow: 0 4px 20px rgba(232, 213, 163, 0.1);
+    }
+}
+
 </style>
