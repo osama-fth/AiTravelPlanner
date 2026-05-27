@@ -1,36 +1,16 @@
 import sqlite3
 import bcrypt
 import os
+import json
+import lancedb
+from helpers.db import init_db
 
 DB_USER_PATH = os.getenv("DB_USER_PATH", "data/user.db")
+VECTOR_DB_PATH = os.getenv("VECTOR_DB_PATH", "data/lancedb")
+VECTOR_DB_TABLE = os.getenv("VECTOR_DB_TABLE", "viaggiare_sicuri")
 
-def init_db():
-    conn = sqlite3.connect(DB_USER_PATH)
-    cursor = conn.cursor()
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS utenti (
-            id_utente INTEGER PRIMARY KEY AUTOINCREMENT,
-            ruolo TEXT DEFAULT 'utente',
-            email TEXT UNIQUE,
-            nome TEXT,
-            cognome TEXT,
-            password TEXT
-        );        
-    ''')
-    admin_email = "admin@gmail.com"
-    admin_password = "admin"
-    cursor.execute("SELECT 1 FROM utenti WHERE email = ?", (admin_email,))
-    if cursor.fetchone() is None:
-        password_hash = bcrypt.hashpw(admin_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
-        cursor.execute(
-            "INSERT INTO utenti (ruolo, nome, cognome, email, password) VALUES (?, ?, ?, ?, ?)",
-            ("admin", "Admin", "Default", admin_email, password_hash)
-        )
-    conn.commit()
-    conn.close()
 
-def creazione_utente(ruolo: str,nome: str, cognome: str, email: str, password_hash: str):
-    init_db()
+def creazione_utente(ruolo: str, nome: str, cognome: str, email: str, password_hash: str):
     conn = sqlite3.connect(DB_USER_PATH)
     cursor = conn.cursor()
     try:
@@ -45,8 +25,8 @@ def creazione_utente(ruolo: str,nome: str, cognome: str, email: str, password_ha
     finally:
         conn.close()
 
+
 def login_utente(email: str, password_in_chiaro: str):
-    init_db()
     conn = sqlite3.connect(DB_USER_PATH)
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM utenti WHERE email = ?", (email,))
@@ -60,7 +40,6 @@ def login_utente(email: str, password_in_chiaro: str):
 
 
 def cancellazione_utente(email: str):
-    init_db()
     conn = sqlite3.connect(DB_USER_PATH)
     cursor = conn.cursor()
     cursor.execute("DELETE FROM utenti WHERE email = ?", (email,))
@@ -73,7 +52,6 @@ def cancellazione_utente(email: str):
 
 
 def elenco_utenti():
-    init_db()
     conn = sqlite3.connect(DB_USER_PATH)
     cursor = conn.cursor()
     cursor.execute("SELECT id_utente, ruolo, email, nome, cognome FROM utenti")
@@ -89,3 +67,26 @@ def elenco_utenti():
         }
         for r in rows
     ]
+
+
+def elenco_paesi():
+    db = lancedb.connect(VECTOR_DB_PATH)
+    table = db.open_table(VECTOR_DB_TABLE)
+    rows = table.to_arrow().to_pylist()
+
+    conteggi = {}
+
+    for row in rows:
+        payload = row.get("payload")
+        if not payload:
+            continue
+
+        data = json.loads(payload)
+        meta = data.get("meta_data") or {}
+        paese = meta.get("paese")
+        if not paese:
+            continue
+
+        conteggi[paese] = conteggi.get(paese, 0) + 1
+
+    return [{"paese": p, "numChunk": conteggi[p]} for p in sorted(conteggi)]

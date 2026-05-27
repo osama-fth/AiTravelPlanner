@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import Message from '$lib/components/Message.svelte';
 	import { storeLoggedUser } from '$lib/store/storeUser.svelte';
-	import { storeConversation } from '$lib/store/storeConversation.svelte';
+	import { storeConversation, PERSISTED_STATUSES } from '$lib/store/storeConversation.svelte';
 	import SendIcon from './icons/SendIcon.svelte';
 	import StopIcon from './icons/StopIcon.svelte';
 	import PlaneIcon from './icons/PlaneIcon.svelte';
@@ -10,8 +10,8 @@
 	interface Props {
 		titolo: string;
 	}
-
-	const { titolo }: Props = $props();
+	const { titolo: titoloIniziale }: Props = $props();
+	let titolo = $derived(titoloIniziale);
 
 	let inputValue = $state('');
 	let chatContainer: HTMLDivElement;
@@ -19,6 +19,24 @@
 	let toastMessage = $state('');
 	let toastVisible = $state(false);
 	let toastTimeout: ReturnType<typeof setTimeout> | null = null;
+
+	const fraseCaricamento = [
+		'Stiamo elaborando la tua richiesta...',
+		'Un momento, stiamo processando...',
+		'Analizziamo il tuo messaggio...',
+		'Cercando la risposta migliore...',
+		'Stiamo riflettendo sulla tua domanda...',
+		'Elaborazione in corso...',
+		'Attendiamo un istante...',
+		'Stiamo raccogliendo le informazioni...',
+		'Processamento in corso...'
+	];
+
+	let indicefraseAttuale = $state(0);
+	let fraseAttuale = $derived(fraseCaricamento[indicefraseAttuale]);
+	let timerFrase: ReturnType<typeof setInterval> | null = null;
+	let timerTitolo: ReturnType<typeof setInterval> | null = null;
+	const titoloRefreshMs = 60000; // 60 sec
 
 	async function scrollToBottom() {
 		await tick();
@@ -33,41 +51,47 @@
 
 		const userId = storeLoggedUser.user.id_utente!;
 		const sessionId = storeConversation.currentSessionId;
+		const isFirst = storeConversation.nuovaChat;
 
-		// Aggiunge messaggio utente subito
+		// messaggio utente: sempre visibile in chat
 		storeConversation.messages.push({ role: 'user', content: message });
 		inputValue = '';
 
-		// Invia al backend
-		const response = await storeConversation.sendMessage(userId, sessionId, message);
-		await scrollToBottom();
+		// Titolo provvisorio immediato (testo utente troncato)
+		if (isFirst) {
+			titolo = message.length > 60 ? message.slice(0, 57) + '...' : message;
+		}
 
-		if (response) {
-			cancelRequested = false;
-			// Aggiorna titolo solo al primo messaggio
-			if (storeConversation.nuovaChat) {
-				await storeConversation.setTitolo(sessionId, message);
-				await storeConversation.fetchSessions(userId);
-				storeConversation.nuovaChat = false;
-			}
+		const result = await storeConversation.sendMessage(userId, sessionId, message);
 
+		if (result) {
 			storeConversation.messages.push({
 				role: 'assistant',
-				content: response.response,
-				reasoning: response.reasoning ?? null
-			});
-		} else if (cancelRequested) {
-			storeConversation.messages.push({
-				role: 'assistant',
-				content: 'La richiesta è stata annullata.'
-			});
-			cancelRequested = false;
-		} else {
-			storeConversation.messages.push({
-				role: 'assistant',
-				content: 'Errore durante la risposta. Riprova più tardi.'
+				content: result.response,
+				reasoning: result.reasoning ?? null,
+				status: result.status ?? 'ok'
 			});
 		}
+
+		// Considero la sessione "esistente" su DB solo se la run è stata persistita
+		// (ok dal modello oppure blocked dal guardrail e salvata manualmente).
+		const isPersisted = !!result && PERSISTED_STATUSES.has(result.status ?? '');
+
+		if (isFirst && isPersisted) {
+			// Titolo definitivo dall'LLM (lo legge dal DB)
+			const llmName = await storeConversation.fetchSessionName(sessionId);
+			if (llmName) titolo = llmName;
+
+			await storeConversation.fetchSessions(userId);
+			storeConversation.nuovaChat = false;
+		}
+
+		// Se invece il primo messaggio ha generato un errore tecnico/timeout/cancel,
+		// non flippiamo nuovaChat: l'utente al refresh non vedrà nulla (coerente),
+		// e in questa stessa pagina può riprovare. Se vuole "abbandonare" il
+		// messaggio user effimero, basta cliccare "Nuova chat".
+
+		cancelRequested = false;
 		await scrollToBottom();
 	}
 
@@ -77,6 +101,7 @@
 		const userId = storeLoggedUser.user.id_utente!;
 		const sessionId = storeConversation.currentSessionId;
 		await storeConversation.cancelRun(userId, sessionId);
+		cancelRequested = false;
 		showToast('La richiesta è stata interrotta.');
 	}
 
@@ -106,10 +131,47 @@
 		textareaEl.style.height = `${textareaEl.scrollHeight}px`;
 	}
 
-	// Scroll quando arrivano nuovi messaggi
+	async function refreshTitolo() {
+		const sessionId = storeConversation.currentSessionId;
+		if (!sessionId) return;
+		const llmName = await storeConversation.fetchSessionName(sessionId);
+		if (llmName && llmName !== titolo) {
+			titolo = llmName;
+		}
+        storeConversation.fetchSessions(storeLoggedUser.user.id_utente!);
+	}
+
 	$effect(() => {
 		storeConversation.messages.length;
 		scrollToBottom();
+	});
+
+	$effect(() => {
+		if (storeConversation.loading) {
+			if (!timerFrase) {
+				indicefraseAttuale = Math.floor(Math.random() * fraseCaricamento.length);
+				timerFrase = setInterval(() => {
+					indicefraseAttuale = Math.floor(Math.random() * fraseCaricamento.length);
+				}, 4000);
+			}
+		} else {
+			if (timerFrase) {
+				clearInterval(timerFrase);
+				timerFrase = null;
+			}
+		}
+	});
+
+	$effect(() => {
+		if (!timerTitolo) {
+			refreshTitolo();
+			timerTitolo = setInterval(refreshTitolo, titoloRefreshMs);
+		}
+	});
+
+	onDestroy(() => {
+		if (timerFrase) clearInterval(timerFrase);
+		if (timerTitolo) clearInterval(timerTitolo);
 	});
 </script>
 
@@ -130,14 +192,19 @@
 		{:else}
 			<div class="messages-list">
 				{#each storeConversation.messages as message}
-					<Message role={message.role} content={message.content} reasoning={message.reasoning} />
+					<Message
+						role={message.role}
+						content={message.content}
+						reasoning={message.reasoning}
+						status={message.status}
+					/>
 				{/each}
 
 				{#if storeConversation.loading}
 					<div class="message-row assistant">
 						<div class="avatar assistant-avatar"><PlaneIcon /></div>
 						<div class="bubble assistant typing">
-							<span></span><span></span><span></span>
+							<span class="typing-text">{fraseAttuale}</span>
 						</div>
 					</div>
 				{/if}
@@ -241,6 +308,25 @@
 	.empty-icon {
 		font-size: 3rem;
 		opacity: 0.4;
+		animation: fly 2s ease-in-out infinite;
+	}
+
+	@keyframes fly {
+		0% {
+			transform: translateY(12px);
+		}
+		25% {
+			transform: translateY(0);
+		}
+		50% {
+			transform: translateY(12px);
+		}
+		75% {
+			transform: translateY(0);
+		}
+		100% {
+			transform: translateY(12px);
+		}
 	}
 
 	.empty-title {
@@ -266,7 +352,6 @@
 		margin: 0 auto;
 	}
 
-	/* Typing indicator */
 	.message-row {
 		display: flex;
 		align-items: flex-start;
@@ -291,30 +376,33 @@
 	}
 
 	.bubble.assistant.typing {
-		background: #111118;
+		background: linear-gradient(135deg, #111118 0%, #0f0f18 100%);
 		border: 1px solid #2a2a3a;
 		padding: 1rem 1.25rem;
 		border-radius: 16px;
 		border-top-left-radius: 4px;
 		display: flex;
-		gap: 5px;
 		align-items: center;
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 	}
 
-	.bubble.assistant.typing span {
-		width: 6px;
-		height: 6px;
-		border-radius: 50%;
-		background: #e8d5a3;
-		animation: bounce 1.2s infinite;
-		opacity: 0.6;
+	.typing-text {
+		color: #d0d0e0;
+		font-size: 0.95rem;
+		line-height: 1.5;
+		animation: fadeInOut 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 	}
 
-	.bubble.assistant.typing span:nth-child(2) {
-		animation-delay: 0.2s;
-	}
-	.bubble.assistant.typing span:nth-child(3) {
-		animation-delay: 0.4s;
+	@keyframes fadeInOut {
+		0% {
+			opacity: 0.3;
+		}
+		50% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0.8;
+		}
 	}
 
 	@keyframes bounce {
@@ -436,7 +524,6 @@
 		padding: 0.85rem 1.1rem;
 		border-radius: 12px;
 		font-size: 0.95rem;
-		box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 		z-index: 10;
 	}
 </style>

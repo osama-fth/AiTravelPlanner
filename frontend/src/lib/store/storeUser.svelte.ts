@@ -2,8 +2,11 @@ import { browser } from '$app/environment';
 import { baseUrl } from '$lib/constants';
 import type { UserType } from '$lib/types/userType';
 
+type StoredUser = { user: UserType; expiresAt: number };
+
 interface LoggedUserStore {
 	user: UserType;
+
 	login(email: string, password: string): Promise<boolean>;
 	register(user: UserType): Promise<boolean>;
 	deleteAccount(email: string): Promise<boolean>;
@@ -12,20 +15,29 @@ interface LoggedUserStore {
 
 let LOGGED_USER_KEY = 'loggedUser';
 
-function readStoredUser(): UserType | null {
-	if (!browser) return null;
-	const raw = localStorage.getItem(LOGGED_USER_KEY);
-	if (!raw) return null;
-	try {
-		return JSON.parse(raw) as UserType;
-	} catch {
-		return null;
-	}
+function saveUser(user: UserType) {
+  if (!browser) return;
+  const payload: StoredUser = {
+    user,
+    expiresAt: Date.now() + 60 * 60 * 1000 * 2
+  };
+  localStorage.setItem(LOGGED_USER_KEY, JSON.stringify(payload));
 }
 
-function saveUser(user: UserType) {
-	if (!browser) return;
-	localStorage.setItem(LOGGED_USER_KEY, JSON.stringify(user));
+function readStoredUser(): UserType | null {
+  if (!browser) return null;
+  const raw = localStorage.getItem(LOGGED_USER_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as StoredUser;
+    if (Date.now() > parsed.expiresAt) {
+      localStorage.removeItem(LOGGED_USER_KEY);
+      return null;
+    }
+    return parsed.user;
+  } catch {
+    return null;
+  }
 }
 
 function clearUser() {

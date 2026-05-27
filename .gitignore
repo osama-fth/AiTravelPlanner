@@ -1,15 +1,16 @@
 .env
 __pycache__
 .vscode
+.DS_Store
 
 backend/.venv
 backend/venv
 backend/data
 backend/temp_uploads
+backend/knowledge
 
 frontend/node_modules/
 frontend/.svelte-kit/
 frontend/build/
 frontend/dist/
 
-cursorrules.txt

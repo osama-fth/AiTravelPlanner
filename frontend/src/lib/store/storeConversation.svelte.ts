@@ -10,6 +10,13 @@ export interface MessageType {
 	role: 'user' | 'assistant';
 	content: string;
 	reasoning?: string | null;
+	status?: string | null;
+}
+
+export interface SendMessageResult {
+	response: string;
+	reasoning?: string | null;
+	status: string;
 }
 
 interface ConversationsStore {
@@ -21,12 +28,12 @@ interface ConversationsStore {
 	abortController: AbortController | null;
 	fetchSessions(userId: number): Promise<boolean>;
 	fetchHistory(userId: number, sessionId: string): Promise<boolean>;
-	setTitolo(sessionId: string, titolo: string): Promise<boolean>;
+	fetchSessionName(sessionId: string): Promise<string | null>;
 	sendMessage(
 		userId: number,
 		sessionId: string,
 		message: string
-	): Promise<{ response: string; reasoning?: string | null } | null>;
+	): Promise<SendMessageResult | null>;
 	cancelRun(userId: number, sessionId: string): Promise<boolean>;
 	newChat(userId: number): void;
 	selectSession(userId: number, sessionId: string): Promise<boolean>;
@@ -75,17 +82,18 @@ export const storeConversation: ConversationsStore = $state({
 		}
 	},
 
-	async setTitolo(sessionId: string, titolo: string): Promise<boolean> {
+	async fetchSessionName(sessionId: string): Promise<string | null> {
 		try {
-			const response = await fetch(baseUrl + '/AiTravelPlanner/conversation/sessions/titolo', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ session_id: sessionId, titolo })
-			});
-			return response.ok;
-		} catch (error) {
-			console.error('setTitolo error:', error);
-			return false;
+			const response = await fetch(
+				baseUrl + `/AiTravelPlanner/conversation/session-name/${sessionId}`
+			);
+			if (response.ok) {
+				const data = await response.json();
+				return data.name ?? null;
+			}
+			return null;
+		} catch {
+			return null;
 		}
 	},
 
@@ -93,7 +101,7 @@ export const storeConversation: ConversationsStore = $state({
 		userId: number,
 		sessionId: string,
 		message: string
-	): Promise<{ response: string; reasoning?: string | null } | null> {
+	): Promise<SendMessageResult | null> {
 		try {
 			storeConversation.loading = true;
 			storeConversation.abortController = new AbortController();
@@ -107,7 +115,8 @@ export const storeConversation: ConversationsStore = $state({
 				const data = await response.json();
 				return {
 					response: data.response as string,
-					reasoning: (data.reasoning as string | null | undefined) ?? null
+					reasoning: (data.reasoning as string | null | undefined) ?? null,
+					status: (data.status as string | undefined) ?? 'ok'
 				};
 			}
 			return null;
@@ -167,3 +176,12 @@ export const storeConversation: ConversationsStore = $state({
 		}
 	}
 });
+
+/**
+ * Status delle risposte assistant che indicano che la run è stata effettivamente
+ * persistita lato backend (e quindi sopravvive al reload).
+ * - 'ok'      -> persistita da Agno
+ * - 'blocked' -> persistita manualmente dal backend (guardrail)
+ * Tutti gli altri status (error, timeout, cancelled, empty) sono effimeri.
+ */
+export const PERSISTED_STATUSES = new Set(['ok', 'blocked']);

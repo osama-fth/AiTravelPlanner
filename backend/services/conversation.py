@@ -1,13 +1,37 @@
-import sqlite3
-import os
+"""
+Servizi di persistenza per le conversazioni.
+
+Note di architettura:
+- Lo storage di Agno (SqliteDb) salva le sessioni nella tabella `agent_sessions`.
+- In stream mode, quando un guardrail blocca, Agno emette un evento TeamRunError
+  e persiste comunque la run nel DB. Il `content` della run salvata è il
+  messaggio RAW del guardrail. In `get_chat_history` lo intercettiamo e lo
+  sostituiamo con il testo umanizzato in italiano, marcando lo status come 'blocked'.
+- Quando un guardrail blocca il PRIMO messaggio di una sessione, Agno non lancia
+  l'autogenerazione del session_name. Per evitare titoli vuoti in sidebar usiamo
+  come fallback il primo messaggio utente troncato.
+"""
+
+from __future__ import annotations
+
 import json
-import time
-import uuid
+import os
+import sqlite3
+from typing import Any
+
+from services.humanizer import classify_run_content, looks_like_guardrail
 
 DB_CONVERSATIONS_PATH = os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db")
 
+FALLBACK_TITLE = "Nuova conversazione"
+FALLBACK_TITLE_MAX_LEN = 60
 
-def _parse_json(raw: str | None, fallback):
+
+def _connect() -> sqlite3.Connection:
+    return sqlite3.connect(DB_CONVERSATIONS_PATH)
+
+
+def _parse_json(raw: Any, fallback: Any) -> Any:
     if not raw:
         return fallback
     try:
@@ -19,42 +43,61 @@ def _parse_json(raw: str | None, fallback):
         return fallback
 
 
-def _serialize(value) -> str:
-    return json.dumps(json.dumps(value, ensure_ascii=False))
-
-
-def _format_error(text: str) -> str | None:
+def _truncate_title(text: str) -> str:
+    text = (text or "").strip()
     if not text:
-        return None
-    if "429" in text or "RESOURCE_EXHAUSTED" in text:
-        return "Hai inviato troppe richieste. Riprova tra poco."
-    if "503" in text or "UNAVAILABLE" in text:
-        return "Il servizio e' momentaneamente non disponibile. Riprova piu tardi."
-    if "error" in text and "{" in text:
-        return "Si e' verificato un errore. Riprova tra poco."
+        return FALLBACK_TITLE
+    if len(text) <= FALLBACK_TITLE_MAX_LEN:
+        return text
+    return text[: FALLBACK_TITLE_MAX_LEN - 3].rstrip() + "..."
+
+
+def _first_user_message(runs: list) -> str | None:
+    """Ritorna il primo input_content (messaggio utente) tra le run del team."""
+    for run in sorted(runs, key=lambda r: r.get("created_at") or 0):
+        if not run.get("team_id") or run.get("agent_id"):
+            continue
+        user_text = str(run.get("input", {}).get("input_content") or "").strip()
+        if user_text:
+            return user_text
     return None
 
 
-def _normalize_error(text: str) -> str:
-    if not text or not text.strip().startswith("{"):
-        return text
-    try:
-        payload = json.loads(text.strip())
-        error = payload.get("error", {})
-        msg = _format_error(str(error.get("code", ""))) or _format_error(str(error.get("status", "")))
-        return msg or "Si e' verificato un errore. Riprova tra poco."
-    except (json.JSONDecodeError, TypeError):
-        return text
+def _extract_title(runs_raw: Any, session_data_raw: Any) -> str:
+    """
+    Determina il titolo della sessione, in ordine:
+      1. session_name autogenerato da Agno (in session_data.session_name / session_state)
+      2. primo messaggio utente troncato
+      3. fallback statico
+    """
+    session_data = _parse_json(session_data_raw, {})
+    name = (
+        session_data.get("session_name")
+        or session_data.get("session_state", {}).get("session_name")
+    )
+    if name:
+        return str(name)
+
+    runs = _parse_json(runs_raw, [])
+    first_msg = _first_user_message(runs)
+    if first_msg:
+        return _truncate_title(first_msg)
+
+    return FALLBACK_TITLE
 
 
-def _get_reasoning_lookup(session_data: dict) -> dict[str, str]:
-    lookup = {}
+# ---------------------------------------------------------------------------
+# Lettura storico
+# ---------------------------------------------------------------------------
+
+def _get_reasoning_lookup(session_data: dict) -> dict:
+    """Ricostruisce il ragionamento dai reasoning_steps che Agno salva in session_data."""
+    lookup: dict[str, str] = {}
     steps_map = session_data.get("session_state", {}).get("reasoning_steps", {})
-
     for run_id, steps in steps_map.items():
         if not run_id or not isinstance(steps, list):
             continue
-        parts = []
+        parts: list[str] = []
         for raw_step in steps:
             try:
                 step = json.loads(raw_step) if isinstance(raw_step, str) else raw_step
@@ -64,47 +107,27 @@ def _get_reasoning_lookup(session_data: dict) -> dict[str, str]:
                 continue
             if step.get("title"):
                 parts.append(f"## {step['title'].strip()}")
+            for label, key in [
+                ("Azione: ", "action"),
+                ("Risultato: ", "result"),
+                ("Prossima azione: ", "next_action"),
+            ]:
+                if step.get(key):
+                    parts.append(f"{label}{step[key].strip()}")
             if step.get("reasoning"):
                 parts.append(step["reasoning"].strip())
-            if step.get("action"):
-                parts.append(f"Azione: {step['action'].strip()}")
-            if step.get("result"):
-                parts.append(f"Risultato: {step['result'].strip()}")
-            if step.get("next_action"):
-                parts.append(f"Prossima azione: {step['next_action'].strip()}")
         if parts:
             lookup[run_id] = "\n\n".join(parts)
-
     return lookup
 
 
-def _build_messages(runs: list[dict], reasoning_lookup: dict[str, str] = None) -> list[dict]:
-    messages = []
-    for run in sorted(runs, key=lambda r: r.get("created_at") or 0):
-        if not run.get("team_id") or run.get("agent_id"):
-            continue
-
-        user_text = str(run.get("input", {}).get("input_content") or "").strip()
-        if user_text:
-            messages.append({"role": "user", "content": user_text, "created_at": run.get("created_at") or 0})
-
-        assistant_text = _normalize_error(str(run.get("content") or "").strip())
-        if assistant_text:
-            entry = {"role": "assistant", "content": assistant_text, "created_at": run.get("created_at") or 0}
-            reasoning = run.get("reasoning_content") or (reasoning_lookup or {}).get(run.get("run_id"))
-            if reasoning:
-                entry["reasoning"] = _normalize_error(str(reasoning).strip())
-            messages.append(entry)
-
-    return messages
-
-
-def _get_history_from_db(session_id: str) -> list[dict]:
-    conn = sqlite3.connect(DB_CONVERSATIONS_PATH)
-    cursor = conn.cursor()
-    cursor.execute("SELECT runs, session_data FROM agent_sessions WHERE session_id = ?", (session_id,))
-    row = cursor.fetchone()
-    conn.close()
+def get_chat_history(session_id: str) -> list:
+    """Ricostruisce lo storico dei messaggi di una sessione, propagando lo status."""
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT runs, session_data FROM agent_sessions WHERE session_id = ?",
+            (session_id,),
+        ).fetchone()
 
     if not row:
         return []
@@ -113,123 +136,102 @@ def _get_history_from_db(session_id: str) -> list[dict]:
     session_data = _parse_json(row[1], {})
     reasoning_lookup = _get_reasoning_lookup(session_data)
 
-    messages = _build_messages(runs, reasoning_lookup)
-    messages.sort(key=lambda m: m.get("created_at") or 0)
-    for m in messages:
-        m.pop("created_at", None)
+    messages: list[dict] = []
+    for run in sorted(runs, key=lambda r: r.get("created_at") or 0):
+        if not run.get("team_id") or run.get("agent_id"):
+            continue
+
+        assistant_text = str(run.get("content") or "").strip()
+        if not assistant_text:
+            continue
+
+        if looks_like_guardrail(assistant_text):
+            user_text = str(run.get("input", {}).get("input_content") or "").strip()
+            if user_text:
+                messages.append({"role": "user", "content": user_text})
+            humanized, status = classify_run_content(assistant_text)
+            entry: dict[str, Any] = {
+                "role": "assistant",
+                "content": humanized,
+                "status": status,  # 'blocked'
+            }
+        else:
+            status_raw = str(run.get("status") or "ok").strip().lower()
+            if status_raw in {"error", "timeout"}:
+                continue
+            user_text = str(run.get("input", {}).get("input_content") or "").strip()
+            if user_text:
+                messages.append({"role": "user", "content": user_text})
+            entry = {
+                "role": "assistant",
+                "content": assistant_text,
+                "status": run.get("status") or "ok",
+            }
+            reasoning = (
+                run.get("reasoning_content")
+                or reasoning_lookup.get(run.get("run_id"))
+            )
+            if reasoning:
+                entry["reasoning"] = str(reasoning).strip()
+
+        messages.append(entry)
+
     return messages
 
 
-def get_chat_history(session_id: str) -> list[dict]:
-    return _get_history_from_db(session_id)
+# ---------------------------------------------------------------------------
+# Gestione sessioni utente
+# ---------------------------------------------------------------------------
 
+def get_sessioni_utente(user_id: int) -> list:
+    """
+    Restituisce l'elenco delle sessioni di un utente con titolo già risolto.
+    Niente istanziazione del team: tutto direttamente dal DB (più veloce e
+    funziona anche per sessioni create da guardrail bloccati).
+    """
+    with _connect() as conn:
+        if not conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='agent_sessions'"
+        ).fetchone():
+            return []
+        rows = conn.execute(
+            """SELECT session_id, runs, session_data, created_at
+               FROM agent_sessions
+               WHERE user_id = ?
+               ORDER BY created_at DESC""",
+            (str(user_id),),
+        ).fetchall()
 
-def get_sessioni_utente(user_id: int) -> list[dict]:
-    conn = sqlite3.connect(DB_CONVERSATIONS_PATH)
-    cursor = conn.cursor()
-
-    cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='agent_sessions'")
-    if not cursor.fetchone():
-        conn.close()
-        return []
-
-    cursor.execute("""
-        SELECT session_id, MIN(created_at) as data, metadata
-        FROM agent_sessions
-        WHERE user_id = ?
-        GROUP BY session_id
-        ORDER BY data DESC
-    """, (str(user_id),))
-    rows = cursor.fetchall()
-    conn.close()
-
-    risultati = []
-    for session_id, data, metadata_raw in rows:
-        titolo = session_id
-        if metadata_raw:
-            try:
-                titolo = json.loads(json.loads(metadata_raw)).get("titolo", session_id)
-            except (json.JSONDecodeError, TypeError):
-                pass
-        risultati.append({"session_id": session_id, "titolo": titolo, "data": str(data)})
+    risultati: list[dict] = []
+    for session_id, runs_raw, session_data_raw, created_at in rows:
+        titolo = _extract_title(runs_raw, session_data_raw)
+        risultati.append(
+            {"session_id": session_id, "titolo": titolo, "data": str(created_at)}
+        )
     return risultati
 
 
-def set_titolo_sessione(session_id: str, titolo: str) -> None:
-    conn = sqlite3.connect(DB_CONVERSATIONS_PATH)
-    cursor = conn.cursor()
-    cursor.execute(
-        "UPDATE agent_sessions SET metadata = ? WHERE session_id = ?",
-        (_serialize({"titolo": titolo[:60]}), session_id),
-    )
-    conn.commit()
-    conn.close()
+def get_session_name_only(session_id: str) -> str | None:
+    """
+    Legge il nome della sessione direttamente dal DB.
+    Usa la stessa logica di fallback di `get_sessioni_utente`.
+    """
+    with _connect() as conn:
+        if not conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='agent_sessions'"
+        ).fetchone():
+            return None
+        row = conn.execute(
+            "SELECT runs, session_data FROM agent_sessions WHERE session_id = ?",
+            (session_id,),
+        ).fetchone()
 
-
-def add_error_run(session_id: str, user_id: int, user_message: str, assistant_message: str, reasoning_message: str) -> None:
-    if not str(user_message).strip() or not str(assistant_message).strip():
-        return
-
-    run_id = str(uuid.uuid4())
-    created_at = int(time.time())
-
-    conn = sqlite3.connect(DB_CONVERSATIONS_PATH)
-    cursor = conn.cursor()
-    cursor.execute(
-        "SELECT runs, session_data, team_id, team_data, user_id FROM agent_sessions WHERE session_id = ?",
-        (session_id,),
-    )
-    row = cursor.fetchone()
     if not row:
-        conn.close()
-        return
-
-    raw_runs, raw_session_data, team_id, team_data, stored_user_id = row
-    runs = _parse_json(raw_runs, [])
-    session_data = _parse_json(raw_session_data, {})
-
-    team_name = None
-    if team_data:
-        try:
-            team_name = _parse_json(team_data, {}).get("name")
-        except Exception:
-            pass
-
-    runs.append({
-        "run_id": run_id,
-        "session_id": session_id,
-        "team_id": team_id,
-        "team_name": team_name,
-        "agent_id": None,
-        "user_id": stored_user_id or str(user_id),
-        "input": {"input_content": str(user_message)},
-        "content": str(assistant_message),
-        "reasoning_content": str(reasoning_message),
-        "created_at": created_at,
-    })
-
-    steps_map = session_data.setdefault("session_state", {}).setdefault("reasoning_steps", {})
-    steps_map[run_id] = [json.dumps({
-        "title": "Errore temporaneo",
-        "action": "Suggerire di riprovare piu tardi.",
-        "result": None,
-        "reasoning": str(reasoning_message),
-        "next_action": "continue",
-        "confidence": 0.0,
-    }, ensure_ascii=False)]
-
-    cursor.execute(
-        "UPDATE agent_sessions SET runs = ?, session_data = ?, updated_at = ? WHERE session_id = ?",
-        (_serialize(runs), _serialize(session_data), created_at, session_id),
-    )
-    conn.commit()
-    conn.close()
+        return None
+    return _extract_title(row[0], row[1])
 
 
 def delete_session_from_db(session_id: str) -> bool:
-    conn = sqlite3.connect(DB_CONVERSATIONS_PATH)
-    cursor = conn.cursor()
-    cursor.execute("DELETE FROM agent_sessions WHERE session_id = ?", (session_id,))
-    conn.commit()
-    conn.close()
+    with _connect() as conn:
+        conn.execute("DELETE FROM agent_sessions WHERE session_id = ?", (session_id,))
     return True

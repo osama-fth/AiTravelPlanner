@@ -1,4 +1,4 @@
-<svg enable-background="new 0 0 24 24" height="24px" viewBox="0 0 24 24" width="24px" fill="#1f1f1f"
+<svg enable-background="new 0 0 24 24" height="24px" viewBox="0 0 24 24" width="24px" fill="currentColor"
 	><g><path d="M0,0h24v24H0V0z" fill="none" /></g><g
 		><g
 			><path
