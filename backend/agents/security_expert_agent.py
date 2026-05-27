@@ -86,7 +86,7 @@ _knowledge_base = Knowledge(
 # Tool: ricerca con filtro paese
 # ---------------------------------------------------------------------------
 @tool(name="search_country_knowledge", show_result=True)
-def search_country_knowledge(paese: str, query: str, limit: int = 4) -> str:
+def search_country_knowledge(paese: str, query: str, limit: int = 10) -> str:
     """
     Cerca informazioni su sicurezza, salute e visti nella knowledge base ufficiale.
     ESTRAI il NOME DEL PAESE in italiano dalla richiesta dell'utente e passalo al parametro 'paese'.
@@ -98,11 +98,10 @@ def search_country_knowledge(paese: str, query: str, limit: int = 4) -> str:
     if not paese_clean:
         return "NO_DOCS"
 
-    safe_limit = max(1, min(limit, 4))
     try:
         results = _vector_db.search(
             query=query,
-            limit=safe_limit,
+            limit=limit,
             filters={"paese": paese_clean},
         )
     except Exception:

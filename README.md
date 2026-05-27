@@ -94,7 +94,7 @@ Aprire `http://localhost:5173`, effettuare il login con:
 - Password: `admin`
 
 ### Funzionalità
-- Chat intelligente con analisi IA sulla sicurezza dei viaggi
+- Chat intelligente con analisi IA sulla sicurezza dei viaggi e pianificazione
 - Ricerca semantica sulla knowledge base di paesi
 - Dashboard admin per gestione utenti
 - Agenti specializzati: Coordinator, Scout, Security Expert
@@ -107,4 +107,5 @@ Aprire `http://localhost:5173`, effettuare il login con:
 | **Frontend** | SvelteKit + Vite + TypeScript | 5173 |
 | **Database Utenti** | SQLite | `backend/data/user.db` |
 | **Vector DB** | LanceDB | `backend/data/lancedb/` |
+| **Database Conversazioni** | SQLite | `backend/data/conversations.db` |
 

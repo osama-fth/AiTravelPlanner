@@ -36,7 +36,7 @@
 	let fraseAttuale = $derived(fraseCaricamento[indicefraseAttuale]);
 	let timerFrase: ReturnType<typeof setInterval> | null = null;
 	let timerTitolo: ReturnType<typeof setInterval> | null = null;
-	const titoloRefreshMs = 30000; // 30 sec
+	const titoloRefreshMs = 60000; // 60 sec
 
 	async function scrollToBottom() {
 		await tick();
@@ -138,6 +138,7 @@
 		if (llmName && llmName !== titolo) {
 			titolo = llmName;
 		}
+        storeConversation.fetchSessions(storeLoggedUser.user.id_utente!);
 	}
 
 	$effect(() => {
