@@ -38,8 +38,6 @@ router = APIRouter(prefix="/agent")
 RUNS_LOCK = threading.Lock()
 ACTIVE_RUNS: dict[str, dict] = {}
 RUN_TIMEOUT_SECONDS = 120
-SESSION_SUMMARY_MANAGER = CustomSessionSummaryManager(every_n_runs=3)
-
 
 # ---------------------------------------------------------------------------
 # Rotte
@@ -143,7 +141,7 @@ def chat(req: ChatRequest):
 
     # 4. OK: summary+rename ogni 5 run in background e ritorno
     try:
-        SESSION_SUMMARY_MANAGER.schedule_if_needed(team=team, session_id=req.session_id)
+        CustomSessionSummaryManager().schedule_if_needed(team=team, session_id=req.session_id)
     except Exception:
         pass
 

@@ -44,7 +44,6 @@ FORECAST_API: str = "https://api.open-meteo.com/v1/forecast"
 CLIMATE_API: str = "https://climate-api.open-meteo.com/v1/climate"
 MAX_FORECAST_DAYS: int = 16
 
-
 # ===========================================================================
 # TOOL CUSTOM — Meteo (Open-Meteo gratuito)
 # ===========================================================================
@@ -119,7 +118,7 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
                 "end_date": climate_end.isoformat(),
                 "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
                 "timezone": loc.get("timezone", "UTC"),
-                "models": "ERA5"
+                "models": "EC_Earth3P_HR"
             }
             clim_resp = requests.get(CLIMATE_API, params=clim_params, timeout=5)
             clim_resp.raise_for_status()

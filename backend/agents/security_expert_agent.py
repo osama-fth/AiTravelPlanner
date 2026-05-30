@@ -159,7 +159,7 @@ def create_safety_expert() -> Agent:
         search_knowledge=True,
         add_search_knowledge_instructions=False,
         tools=[search_country_knowledge],
-        tool_call_limit=3,
+        tool_call_limit=20,
         retries=3,
         exponential_backoff=True,
         instructions=[
