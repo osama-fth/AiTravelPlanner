@@ -2,16 +2,16 @@
 Safety Guardian Agent — RAG Expert
 ====================================
 Agente specializzato nell'interrogazione di documenti burocratici e sanitari
- tramite architettura RAG (Retrieval-Augmented Generation).
+tramite architettura RAG (Retrieval-Augmented Generation).
 
 Stack:
-  - Vector DB:  LanceDB (locale, zero-copy, colonnare)
-    - Embedder:   Gemini Embedder
-    - LLM:        Groq (es. Llama 3.1) — sintesi del contesto recuperato grezzo
+  - Vector DB:  LanceDB (locale, colonnare, zero-copy)
+  - Embedder:   Gemini Embedder
+  - LLM:        Groq (Llama 3.1) — sintesi del contesto recuperato
 
 Integrazione:
-  - Membro del Team Agno orchestrato dal Coordinator
-  - Pattern "Fail Fast": eseguito per primo, blocca lo Scout se ci sono criticità
+  - Membro del Team Agno orchestrato dal Coordinator.
+  - Pattern "Fail Fast": eseguito per primo, blocca lo Scout se ci sono criticita'.
 """
 
 from __future__ import annotations
@@ -35,76 +35,63 @@ load_dotenv()
 logger = logging.getLogger("agno-team")
 logger.setLevel(logging.DEBUG)
 
-# ---------------------------------------------------------------------------
-# Percorso sicuro del database vettoriale
-# ---------------------------------------------------------------------------
-_current_dir = Path(__file__).resolve().parent
-_default_db_path = _current_dir.parent / "data" / "lancedb"
-VECTOR_DB_PATH = os.getenv("VECTOR_DB_PATH", str(_default_db_path))
-VECTOR_DB_TABLE = os.getenv("VECTOR_DB_TABLE", "viaggiare_sicuri")
-DB_PATH = str(Path(VECTOR_DB_PATH).expanduser())
-os.makedirs(DB_PATH, exist_ok=True)
-
-# ---------------------------------------------------------------------------
-# Embedder: Mistral Embedder
-# ---------------------------------------------------------------------------
-
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
-if not GOOGLE_API_KEY:
-    raise ValueError("GOOGLE_API_KEY non trovata. Controlla il file .env.")
-
+GOOGLE_API_KEY    = os.getenv("GOOGLE_API_KEY")
+GROQ_API_KEY      = os.getenv("GROQ_API_KEY")
 EMBEDDER_MODEL_ID = os.getenv("EMBEDDER_MODEL", "")
+SAFETY_MODEL_ID   = os.getenv("SAFETY_MODEL", "llama-3.1-8b-instant")
+VECTOR_DB_TABLE   = os.getenv("VECTOR_DB_TABLE", "viaggiare_sicuri")
 
-_embedder = GeminiEmbedder(
-    id=EMBEDDER_MODEL_ID,
-    api_key=GOOGLE_API_KEY,
-    enable_batch=True,
-    batch_size=200,
-)
+if not GOOGLE_API_KEY:
+    raise ValueError("GOOGLE_API_KEY non trovata nel .env.")
+if not GROQ_API_KEY:
+    raise ValueError("GROQ_API_KEY non trovata nel .env.")
+
+_db_path = Path(os.getenv(
+    "VECTOR_DB_PATH",
+    str(Path(__file__).resolve().parent.parent / "data" / "lancedb")
+))
+_db_path.mkdir(parents=True, exist_ok=True)
+
 
 # ---------------------------------------------------------------------------
-# Vector DB: LanceDB
+# Vector DB + Knowledge Base
 # ---------------------------------------------------------------------------
 _vector_db = LanceDb(
-    uri=DB_PATH,
+    uri=str(_db_path),
     table_name=VECTOR_DB_TABLE,
-    embedder=_embedder,
+    embedder=GeminiEmbedder(
+        id=EMBEDDER_MODEL_ID,
+        api_key=GOOGLE_API_KEY,
+        enable_batch=True,
+        batch_size=200,
+    ),
     search_type=SearchType.hybrid,
     distance=Distance.cosine,
-    use_tantivy=True,
+    use_tantivy=False,
 )
 
-# ---------------------------------------------------------------------------
-# Knowledge Base
-# ---------------------------------------------------------------------------
-_knowledge_base = Knowledge(
-    vector_db=_vector_db,
-)
+_knowledge_base = Knowledge(vector_db=_vector_db)
 
 
 # ---------------------------------------------------------------------------
-# Tool: ricerca con filtro paese
+# Tool
 # ---------------------------------------------------------------------------
 @tool(name="search_country_knowledge", show_result=True)
 def search_country_knowledge(paese: str, query: str, limit: int = 10) -> str:
     """
-    Cerca informazioni su sicurezza, salute e visti nella knowledge base ufficiale.
-    ESTRAI il NOME DEL PAESE in italiano dalla richiesta dell'utente e passalo al parametro 'paese'.
-    Il parametro 'paese' deve contenere SOLO la nazione, senza citta.
-    Formula una 'query' compatta.
-    Restituisce "NO_DOCS" se non trova risultati.
-    Evita chiamate ridondanti.
+    Cerca informazioni su requisiti d'ingresso, visti, salute, vaccini e sicurezza nella knowledge base.
+    - paese: SOLO il nome della nazione in italiano (es. 'Francia'). Mai citta'.
+    - query: stringa compatta di ricerca.
+    - limit: ignorato internamente, cap automatico a 8 risultati.
+    Restituisce 'NO_DOCS' se non trova risultati.
     """
     paese_clean = (paese or "").strip().title()
     if not paese_clean:
         return "NO_DOCS"
 
-    limit = max(1, min(limit, 8))
-
     try:
         results = _vector_db.search(
             query=query,
-            limit=limit,
             filters={"paese": paese_clean},
         )
     except Exception:
@@ -115,15 +102,10 @@ def search_country_knowledge(paese: str, query: str, limit: int = 10) -> str:
 
     lines = []
     for doc in results:
-        meta = doc.meta_data or {}
-        source = getattr(doc, "name", None) or meta.get("source_file", "")
-        content = (doc.content or "").strip().replace("\n", " ")
-        if len(content) > 900:
-            content = content[:900].rstrip() + "..."
-        if source:
-            lines.append(f"[Fonte: {source}] {content}")
-        else:
-            lines.append(content)
+        meta    = doc.meta_data or {}
+        source  = getattr(doc, "name", None) or meta.get("source_file", "")
+        content = (doc.content or "").strip().replace("\n", " ")[:900]
+        lines.append(f"[Fonte: {source}] {content}" if source else content)
 
     return "\n\n".join(lines)
 
@@ -131,78 +113,73 @@ def search_country_knowledge(paese: str, query: str, limit: int = 10) -> str:
 # ---------------------------------------------------------------------------
 # Factory
 # ---------------------------------------------------------------------------
-
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-if not GROQ_API_KEY:
-    raise ValueError("GROQ_API_KEY non trovata. Controlla il file .env.")
-
-SAFETY_MODEL_ID = os.getenv("SAFETY_MODEL", "llama-3.1-8b-instant")
-
 def create_safety_expert() -> Agent:
-    """
-    Crea il Safety Guardian Agent (RAG Expert).
-    Usa LanceDB per recuperare i chunk rilevanti e Llama 3.1 per sintetizzarli.
-    """
+    """Crea il Safety Guardian Agent (RAG Expert)."""
     logger.info("[Safety] Inizializzazione Safety Guardian Agent")
-
-    load_dotenv()
 
     return Agent(
         id="safety-guardian",
         name=SAFETY_MODEL_ID,
-        role="Esperto internazionale di sicurezza, visti e condizioni sanitarie per i viaggiatori",
-        model=Groq(
-            id=SAFETY_MODEL_ID,
-            api_key=GROQ_API_KEY,
-        ),
+        role="Esperto di sicurezza, visti e condizioni sanitarie per i viaggiatori.",
+        model=Groq(id=SAFETY_MODEL_ID, api_key=GROQ_API_KEY),
         knowledge=_knowledge_base,
         search_knowledge=True,
         add_search_knowledge_instructions=False,
         tools=[search_country_knowledge],
-        tool_call_limit=20,
+        tool_call_limit=30,
         retries=3,
         exponential_backoff=True,
         instructions=[
             (
                 "[CONTEXT]\n"
-                "Sei il Safety Guardian di AiTravelPlanner, un esperto RAG su documenti ufficiali "
-                "(es. 'Viaggiare Sicuri' della Farnesina).\n"
-                "Il tuo unico scopo è estrarre dati dalla knowledge base tramite il tool fornito."
+                "Sei il Safety Guardian di AiTravelPlanner, membro di un team orchestrato dal Coordinator. "
+                "Hai accesso a una knowledge base ufficiale (es. 'Viaggiare Sicuri' della Farnesina) "
+                "tramite il tool `search_country_knowledge`. "
+                "Il tuo interlocutore e' sempre e solo il Coordinator Agent, mai l'utente finale. "
+                "Il Coordinator ti passa il nome del paese: e' tuo compito pianificare e condurre "
+                "tutte le ricerche necessarie in autonomia."
             ),
             (
                 "[OBJECTIVE]\n"
-                "Fornire al Coordinator un report basato ESCLUSIVAMENTE sui documenti estratti dal tool.\n"
-                "Se il tool restituisce 'NO_DOCS', scrivi SOLO: 'NESSUN DATO IN KNOWLEDGE per [PAESE]'.\n"
-                "Vietato usare conoscenza personale."
-            ),
-            (
-                "[TOOL]\n"
-                "Quando chiami search_country_knowledge, il parametro 'paese' deve contenere solo il nome "
-                "della nazione in italiano (es. 'Francia'), mai una citta o una combinazione come 'Parigi, Francia'. "
-                "Se l'utente indica una citta, deduci il paese e usa solo quello nel filtro. "
-                "Fai al massimo 3 chiamate al tool, evitando duplicati. Ogni query deve essere compatta."
+                "Produci un report strutturato basato ESCLUSIVAMENTE sui documenti estratti dal tool. "
+                "Non usare mai conoscenza personale o dati non provenienti dalla knowledge base.\n"
+                "\n"
+                "STRATEGIA DI RICERCA\n"
+                "Pianifica le query in autonomia per coprire le aree: Requisiti d'ingresso, Visti, "
+                "Situazione sanitaria, Vaccini, Sicurezza. "
+                "Esegui tutte le chiamate necessarie al tool senza limite prefissato, "
+                "evitando solo query duplicate o semanticamente identiche. "
+                "Il parametro 'paese' deve contenere SOLO la nazione in italiano (es. 'Francia'). "
+                "Se il Coordinator cita una citta', ricava tu stesso il paese e usa solo quello.\n"
+                "\n"
+                "Se il tool restituisce 'NO_DOCS' per tutte le query, scrivi SOLO: "
+                "'NESSUN DATO IN KNOWLEDGE per [PAESE]'."
             ),
             (
                 "[STYLE]\n"
-                "Testo semplice, privo di formattazione complessa. "
-                "Usa liste con trattini singoli (-). NON usare MAI il Markdown (niente ##, niente grassetti **). "
-                "Dividi in: Visti, Salute, Sicurezza."
+                "Testo semplice con trattini (-). Niente Markdown (niente ##, niente **). "
+                "Struttura del report: Visti — Salute — Sicurezza. "
+                "Cita la fonte alla fine di ogni punto (es. [Fonte: documento.md]). "
+                "Se rilevi situazioni critiche (guerre, pandemie, divieti di viaggio), "
+                "inserisci in apertura del report: 'ALLERTA CRITICA - [motivo]'."
             ),
             (
                 "[TONE]\n"
-                "Prudente, neutro e oggettivo."
+                "Prudente, neutro e oggettivo. Analitico e diretto. "
+                "Zero cortesie, solo dati estratti e strutturati."
             ),
             (
                 "[AUDIENCE]\n"
-                "Il Coordinator Agent, che prenderà il tuo testo grezzo e lo formatterà per l'utente."
+                "Il Coordinator Agent, che tradurra' e formattera' il report per l'utente finale."
             ),
             (
                 "[RESPONSE]\n"
                 "Solo lingua italiana.\n"
-                "Se identifichi (guerre, pandemie, divieti di viaggio), inserisci all'inizio: 'ALLERTA CRITICA - [motivo]'.\n"
-                "Cita la fonte alla fine di ogni punto (es. [Fonte: documento.md])."
+                "Restituisci unicamente il report (Visti, Salute, Sicurezza) con le fonti. "
+                "Nessun commento aggiuntivo, nessuna premessa, nessun riepilogo finale."
             ),
         ],
         markdown=False,
         debug_mode=True,
     )
+    

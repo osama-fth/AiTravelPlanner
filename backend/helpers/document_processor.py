@@ -46,7 +46,7 @@ _KEEP_SECTIONS = (
     "visti",
     "requisiti di ingresso",
     "situazione sanitaria",
-    "vaccin",
+    "vaccini",
     "salute",
     "sicurezza",
     "avvertenze",
