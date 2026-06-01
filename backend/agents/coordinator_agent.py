@@ -49,35 +49,7 @@ agno_storage = SqliteDb(session_table="agent_sessions", db_file=DB_CONVERSATIONS
 SMTP_HOST = "smtp.gmail.com"
 SMTP_PORT = 465  # SSL
 
-REASONING_FEW_SHOT = """
-Usa think() prima di ogni delega o decisione strutturale.
-Usa analyze() dopo aver ricevuto una risposta da un membro del team.
-Tieni sempre conto della lingua rilevata dell'utente in title, thought e action.
-
-think(title="...", thought="...", action="...", confidence=0.0-1.0)
-analyze(title="...", result="...", analysis="...", next_action="continue|clarify|escalate", confidence=0.0-1.0)
-"""
-
-
-# ---------------------------------------------------------------------------
-# Tool: invia_email
-# ---------------------------------------------------------------------------
-@tool(
-    name="invia_email",
-    description=(
-        "Invia email di riepilogo completo (tutte le opzioni trovate, senza riassunti) al destinatario. "
-        "Il parametro 'corpo' deve usare ESCLUSIVAMENTE tag HTML (<h3>, <ul>, <li>, <strong>, <br>). "
-        "NON chiamare senza conferma esplicita dell'utente."
-    ),
-    show_result=True,
-    stop_after_tool_call=False,
-)
-def invia_email(destinatario: str, oggetto: str, corpo: str) -> str:
-    """Invia un'email tramite SMTP Gmail inserendo il contenuto in un template HTML."""
-    if not GMAIL_ADDRESS or not GMAIL_APP_PASSWORD:
-        return "ERRORE: GMAIL_ADDRESS o GMAIL_APP_PASSWORD mancanti nel .env."
-
-    html_template = f"""<!DOCTYPE html>
+EMAIL_HTML_TEMPLATE = """<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8">
 <style>
@@ -98,13 +70,50 @@ def invia_email(destinatario: str, oggetto: str, corpo: str) -> str:
   </div>
 </body></html>"""
 
+REASONING_FEW_SHOT = """
+Usa think() prima di ogni delega o decisione strutturale.
+Usa analyze() dopo aver ricevuto una risposta da un membro del team.
+Tieni sempre conto della lingua rilevata dell'utente in title, thought e action e usala per rispondergli.
+
+Firme esatte dei tool (TUTTI i parametri sono OBBLIGATORI):
+- think(title: str, thought: str, action: str, confidence: float)
+- analyze(title: str, result: str, analysis: str, next_action: str, confidence: float)
+  (next_action deve essere: "continue", "validate" o "final_answer")
+"""
+
+invia_email_instructions = (
+    "Prima di chiamare questo tool: mostra all'utente un'anteprima COMPLETA del contenuto "
+    "in Markdown (mai HTML) e chiedi conferma esplicita nella lingua dell'utente. "
+    "Procedi solo con risposta affermativa esplicita.\n"
+    "Il parametro 'corpo' del tool deve usare ESCLUSIVAMENTE tag HTML "
+    "(<h3>, <ul>, <li>, <strong>, <br>). NON usare Markdown nel corpo.\n"
+    "Il contenuto deve essere il riepilogo COMPLETO di tutte le opzioni trovate, senza riassunti."
+)
+
+
+# ---------------------------------------------------------------------------
+# Tool: invia_email
+# ---------------------------------------------------------------------------
+@tool(
+    name="invia_email",
+    description="Invia email di riepilogo viaggio al destinatario.",
+    show_result=True,
+    stop_after_tool_call=False,
+    instructions=invia_email_instructions,
+)
+def invia_email(destinatario: str, oggetto: str, corpo: str) -> str:
+    """Invia un'email tramite SMTP Gmail inserendo il contenuto in un template HTML."""
+    if not GMAIL_ADDRESS or not GMAIL_APP_PASSWORD:
+        return "ERRORE: GMAIL_ADDRESS o GMAIL_APP_PASSWORD mancanti nel .env."
+
+    html_content = EMAIL_HTML_TEMPLATE.format(corpo=corpo)
     testo_plain = corpo.replace("<br>", "\n").replace("<strong>", "").replace("</strong>", "")
 
     try:
         msg = MIMEMultipart("alternative")
         msg["From"], msg["To"], msg["Subject"] = GMAIL_ADDRESS, destinatario, oggetto
         msg.attach(MIMEText(testo_plain, "plain", "utf-8"))
-        msg.attach(MIMEText(html_template, "html", "utf-8"))
+        msg.attach(MIMEText(html_content, "html", "utf-8"))
 
         with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=30) as server:
             server.login(GMAIL_ADDRESS, GMAIL_APP_PASSWORD)
@@ -203,11 +212,9 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "'I sistemi sono momentaneamente sovraccarichi. Riprova tra qualche istante.' "
                 "Non mostrare mai codici di errore (429, 503, ecc.).\n"
                 "\n"
-                "EMAIL (HITL)\n"
-                "Prima di chiamare `invia_email`: mostra anteprima completa in Markdown (mai HTML) "
-                "e chiedi conferma esplicita nella lingua dell'utente. "
-                "Procedi solo con risposta affermativa esplicita. "
-                "Il parametro 'corpo' del tool deve usare ESCLUSIVAMENTE HTML (mai Markdown).\n"
+                "EMAIL\n"
+                "Usa il tool `invia_email` per inviare il riepilogo viaggio. "
+                "Il tool ha istruzioni dettagliate nel decoratore: seguile scrupolosamente.\n"
                 "\n"
                 "FUORI AMBITO\n"
                 "Rispondi con cortese rifiuto nella lingua dell'utente e reindirizza al tema viaggio."

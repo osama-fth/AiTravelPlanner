@@ -16,22 +16,12 @@ DEFAULT_CUSTOM_PATTERNS: Dict[str, Pattern[str]] = {
 }
 
 
-def pii_guardrail(
-    mask_pii: bool = False,
-    enable_ssn_check: bool = True,
-    enable_credit_card_check: bool = True,
-    enable_email_check: bool = False,
-    enable_phone_check: bool = True,
-    custom_patterns: Optional[Dict[str, Pattern[str]]] = None,
-) -> PIIDetectionGuardrail:
-    patterns = DEFAULT_CUSTOM_PATTERNS.copy()
-    if custom_patterns:
-        patterns.update(custom_patterns)
+def pii_guardrail() -> PIIDetectionGuardrail:
     return PIIDetectionGuardrail(
-        mask_pii=mask_pii,
-        enable_ssn_check=enable_ssn_check,
-        enable_credit_card_check=enable_credit_card_check,
-        enable_email_check=enable_email_check,
-        enable_phone_check=enable_phone_check,
-        custom_patterns=patterns,
+        mask_pii=False,
+        enable_ssn_check=True,
+        enable_credit_card_check=True,
+        enable_email_check=False,
+        enable_phone_check=True,
+        custom_patterns=DEFAULT_CUSTOM_PATTERNS,
     )

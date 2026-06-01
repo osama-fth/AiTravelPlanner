@@ -6,7 +6,6 @@ __pycache__
 backend/.venv
 backend/venv
 backend/data
-backend/temp_uploads
 backend/knowledge
 
 frontend/node_modules/

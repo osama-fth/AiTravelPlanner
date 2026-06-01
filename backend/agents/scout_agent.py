@@ -57,19 +57,44 @@ search_flights_instructions = (
     "  fli flights <ORIGIN> <DESTINATION> <YYYY-MM-DD> "
     "--format json --currency EUR --sort CHEAPEST "
     "--stops <0|1|ANY> --class <CABIN> --no-all "
-    "[--return <YYYY-MM-DD>] [--airlines <CODES>]"
+    "[--return <YYYY-MM-DD>] [--airlines <CODES>]\n\n"
+    "FORMATO DATE: ogni parametro data deve essere UNA SOLA data nel formato YYYY-MM-DD. "
+    "Mai duplicare, mai separare con virgole (es. '2026-06-15' SI, '2026-06-15,2026-06-15' NO).\n\n"
+    "Effettua due chiamate separate: una per l'andata, una per il ritorno (se presente).\n"
+    "Restituisci 2-3 opzioni per direzione, ordinate per prezzo crescente.\n"
+    "Formato output obbligatorio — due blocchi JSON array distinti, uno per sezione:\n"
+    "\n"
+    "VOLI ANDATA:\n"
+    '[{"vettore":"Ryanair","partenza":"06:30","arrivo":"08:15","prezzo_eur":49.99,"scali":0,"fonte":"Flight CLI"}]\n'
+    "\n"
+    "VOLI RITORNO:\n"
+    '[{"vettore":"EasyJet","partenza":"19:00","arrivo":"20:45","prezzo_eur":61.00,"scali":0,"fonte":"Flight CLI"}]\n\n'
+    "REGOLE DI FALLBACK:\n"
+    "Effettua al massimo 1 o 2 chiamate totali per direzione.\n"
+    "Se la prima ricerca fallisce o non trova voli, fai un SECONDO tentativo "
+    "rilassando i vincoli (es. prova a cercare con scali max_stops='1' o 'ANY' o cambia cabin_class).\n"
+    "Se anche il secondo tentativo fallisce, fermati. Restituisci JSON vuoto e suggerisci al Coordinator "
+    "che il passeggero dovrebbe provare a cambiare date o flessibilita'."
 )
+
+get_city_weather_instructions = (
+    "Usa questo tool per ottenere le previsioni meteo di una citta'.\n"
+    "Parametro city SEMPRE in inglese, formato 'City Name, Country' (es. 'Rome, Italy').\n"
+    "start_date e end_date in formato YYYY-MM-DD. Le date devono essere future rispetto a oggi.\n"
+    "DEVI calcolare in autonomia quale api_type usare in base alla data di oggi (presente nel prompt):\n"
+    " - Se il viaggio e' entro i prossimi 16 giorni da oggi: imposta api_type='forecast'.\n"
+    " - Se il viaggio e' oltre i 16 giorni da oggi: imposta api_type='climate' per usare i dati storici.\n"
+    "Se il tool fallisce, restituisci l'errore ricevuto senza usare web_search come fallback."
+)
+
 
 # ===========================================================================
 # TOOL — Meteo (Open-Meteo)
 # ===========================================================================
-@tool(name="get_city_weather", show_result=True)
-def get_city_weather(city: str, start_date: str, end_date: str) -> str:
+@tool(name="get_city_weather", show_result=True, instructions=get_city_weather_instructions)
+def get_city_weather(city: str, start_date: str, end_date: str, api_type: str) -> str:
     """
-    Previsioni meteo per una citta.
-    - city: SEMPRE in inglese, formato 'City Name, Country' (es. 'Rome, Italy').
-    - start_date / end_date: YYYY-MM-DD.
-    Per date oltre i 16 giorni usa dati climatici storici (1991).
+    Restituisce le previsioni meteo (o dati storici) per una citta'. Il tipo di API è deciso dall'LLM.
     """
     try:
         start_dt = date.fromisoformat(start_date)
@@ -96,12 +121,7 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
     lat, lon = loc["latitude"], loc["longitude"]
     tz       = loc.get("timezone", "UTC")
 
-    use_climate = (
-        start_dt > date.today() + timedelta(days=MAX_FORECAST_DAYS)
-        or end_dt > date.today() + timedelta(days=MAX_FORECAST_DAYS)
-    )
-
-    if use_climate:
+    if api_type.strip().lower() == "climate":
         try:
             def to_1991(d: date) -> date:
                 try:
@@ -179,14 +199,7 @@ def search_flights(
     no_all: bool = True,
 ) -> str:
     """
-    Cerca voli via CLI 'fli'.
-    - origin / destination: codici IATA (es. 'MXP', 'LHR').
-    - departure_date / return_date: YYYY-MM-DD.
-    - max_stops: '0' (diretti), '1', 'ANY'.
-    - cabin_class: 'ECONOMY', 'PREMIUM_ECONOMY', 'BUSINESS', 'FIRST'.
-    - airlines: codici IATA separati da virgola (es. 'FR,U2'). None = tutte.
-    - output_format: 'json' o 'text'. Usa sempre 'json'.
-    - no_all: se True aggiunge --no-all. Usa sempre True.
+    Cerca voli reali tramite CLI 'fli' e restituisce i risultati in formato JSON.
     """
     cmd = [
         "fli", "flights", origin, destination, departure_date,
@@ -235,7 +248,7 @@ def create_scout_agent() -> Agent:
                 enable_search=True, 
                 enable_news=False,
                 backend="brave", 
-                fixed_max_results=10
+                fixed_max_results=20,
             ),
             search_flights,
             get_city_weather,
@@ -251,32 +264,22 @@ def create_scout_agent() -> Agent:
             (
                 "[OBJECTIVE]\n"
                 "Esegui ESCLUSIVAMENTE le ricerche richieste dal Coordinator. Non aggiungere sezioni non richieste.\n"
+                "Hai a disposizione tre tool: `search_flights` per i voli, `get_city_weather` per il meteo, "
+                "`web_search` per hotel e attivita'.\n"
+                "`search_flights` e `get_city_weather` hanno istruzioni dettagliate nel decoratore: "
+                "seguile scrupolosamente al momento della chiamata.\n"
                 "\n"
-                "VOLI\n"
-                "Usa `search_flights`. I parametri origin/destination devono essere codici IATA a 3 lettere. "
-                "Effettua due chiamate separate: una per l'andata, una per il ritorno (se presente).\n"
-                "Restituisci 2-3 opzioni per direzione, ordinate per prezzo crescente.\n"
-                "Formato output obbligatorio — due blocchi JSON array distinti, uno per sezione:\n"
+                "Per `web_search` segui queste istruzioni:\n"
                 "\n"
-                "VOLI ANDATA:\n"
-                '[{"vettore":"Ryanair","partenza":"06:30","arrivo":"08:15","prezzo_eur":49.99,"scali":0,"fonte":"Flight CLI"}]\n'
-                "\n"
-                "VOLI RITORNO:\n"
-                '[{"vettore":"EasyJet","partenza":"19:00","arrivo":"20:45","prezzo_eur":61.00,"scali":0,"fonte":"Flight CLI"}]\n'
-                "\n"
-                "HOTEL\n"
-                "Usa `web_search` con query '[destinazione] migliori hotel' e poi query separate per stelle "
+                "HOTEL:\n"
+                "Esegui query '[destinazione] migliori hotel' e poi query separate per stelle "
                 "(es. '[destinazione] best 5-star hotels', '[destinazione] best 4-star hotels', '[destinazione] best 3-star hotels').\n"
                 "Per ogni categoria stelle elenca 2-3 hotel con: nome, categoria stelle, descrizione breve, fonte.\n"
                 "Non cercare prezzi: restituisci solo nome, stelle, caratteristiche principali e fonte.\n"
                 "\n"
-                "METEO\n"
-                "Usa SOLO `get_city_weather`. Parametro city SEMPRE in inglese: 'City Name, Country'.\n"
-                "Se il tool fallisce, restituisci l'errore ricevuto senza usare web_search come fallback.\n"
-                "\n"
-                "ATTIVITA'\n"
+                "ATTIVITA':\n"
                 "Una sola `web_search` con query '[city] top attractions things to do'.\n"
-                "Elenca 5-8 attivita' con nome e breve descrizione."
+                "Elenca una decina di attivita' con nome e breve descrizione."
             ),
             (
                 "[STYLE]\n"

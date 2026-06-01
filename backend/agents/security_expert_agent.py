@@ -74,15 +74,29 @@ _knowledge_base = Knowledge(vector_db=_vector_db)
 
 
 # ---------------------------------------------------------------------------
+# Tool Instructions
+# ---------------------------------------------------------------------------
+search_country_knowledge_instructions = (
+    "Pianifica le query in autonomia per coprire le aree: Requisiti d'ingresso, Visti, "
+    "Situazione sanitaria, Vaccini, Sicurezza.\n"
+    "Esegui tutte le chiamate necessarie al tool senza limite prefissato, "
+    "evitando solo query duplicate o semanticamente identiche.\n"
+    "Il parametro 'paese' deve contenere SOLO la nazione in italiano (es. 'Francia'). "
+    "Se il Coordinator cita una citta', ricava tu stesso il paese e usa solo quello.\n"
+    "Il parametro 'query' deve essere una stringa compatta di ricerca "
+    "(es. 'visti requisiti ingresso', 'vaccinazioni obbligatorie', 'sicurezza criminalita').\n"
+    "\n"
+    "Se il tool restituisce 'NO_DOCS' per tutte le query, scrivi SOLO: "
+    "'NESSUN DATO IN KNOWLEDGE per [PAESE]'."
+)
+
+# ---------------------------------------------------------------------------
 # Tool
 # ---------------------------------------------------------------------------
-@tool(name="search_country_knowledge", show_result=True)
-def search_country_knowledge(paese: str, query: str, limit: int = 10) -> str:
+@tool(name="search_country_knowledge", show_result=True, instructions=search_country_knowledge_instructions)
+def search_country_knowledge(paese: str, query: str) -> str:
     """
-    Cerca informazioni su requisiti d'ingresso, visti, salute, vaccini e sicurezza nella knowledge base.
-    - paese: SOLO il nome della nazione in italiano (es. 'Francia'). Mai citta'.
-    - query: stringa compatta di ricerca.
-    - limit: ignorato internamente, cap automatico a 8 risultati.
+    Cerca nella knowledge base informazioni su requisiti d'ingresso, visti, salute, vaccini e sicurezza di un paese.
     Restituisce 'NO_DOCS' se non trova risultati.
     """
     paese_clean = (paese or "").strip().title()
@@ -141,19 +155,9 @@ def create_safety_expert() -> Agent:
             ),
             (
                 "[OBJECTIVE]\n"
-                "Produci un report strutturato basato ESCLUSIVAMENTE sui documenti estratti dal tool. "
-                "Non usare mai conoscenza personale o dati non provenienti dalla knowledge base.\n"
-                "\n"
-                "STRATEGIA DI RICERCA\n"
-                "Pianifica le query in autonomia per coprire le aree: Requisiti d'ingresso, Visti, "
-                "Situazione sanitaria, Vaccini, Sicurezza. "
-                "Esegui tutte le chiamate necessarie al tool senza limite prefissato, "
-                "evitando solo query duplicate o semanticamente identiche. "
-                "Il parametro 'paese' deve contenere SOLO la nazione in italiano (es. 'Francia'). "
-                "Se il Coordinator cita una citta', ricava tu stesso il paese e usa solo quello.\n"
-                "\n"
-                "Se il tool restituisce 'NO_DOCS' per tutte le query, scrivi SOLO: "
-                "'NESSUN DATO IN KNOWLEDGE per [PAESE]'."
+                "Produci un report strutturato basato ESCLUSIVAMENTE sui documenti estratti dal tool "
+                "`search_country_knowledge`. Non usare mai conoscenza personale o dati non provenienti dalla knowledge base.\n"
+                "Il tool ha istruzioni dettagliate nel decoratore: seguile scrupolosamente al momento della chiamata."
             ),
             (
                 "[STYLE]\n"

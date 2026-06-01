@@ -2,16 +2,15 @@
 Document Processor con Controlli di Idempotenza
 ================================================
 
-Modulo core riutilizzabile per l'elaborazione di documenti PDF:
-1. Conversione PDF → Markdown
-2. Chunking fisso
-3. Embedding e storage in LanceDB
+Modulo per l'elaborazione di documenti PDF:
+1. Conversione PDF → Markdown (con pulizia sezioni)
+2. Chunking fisso ed embedding in LanceDB
 
-Implementa due blocchi di idempotenza per evitare duplicazioni:
-  - Blocco 1: Verifica File System (salta conversione PDF se .md esiste)
-  - Blocco 2: Verifica LanceDB (salta embedding se il paese è già indicizzato)
+Idempotenza:
+  - File System: salta conversione se .md esiste già
+  - LanceDB: salta embedding se il paese è già indicizzato
 
-Convenzione nomi file: il nome del file è il paese (es. Italia.pdf, Francia.pdf).
+Convenzione: il nome del file è il paese (es. Italia.pdf → "Italia").
 
 Utilizzo:
   from helpers.document_processor import process_and_embed_document
@@ -29,8 +28,8 @@ from typing import Optional
 import pymupdf4llm
 from agno.knowledge import Knowledge
 from agno.knowledge.chunking.fixed import FixedSizeChunking
-from agno.knowledge.document import Document
 from agno.knowledge.reader.markdown_reader import MarkdownReader
+from agents.security_expert_agent import _knowledge_base, _vector_db
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -41,55 +40,43 @@ logger.setLevel(logging.DEBUG)
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 100
 
+_BASE_DIR = Path(__file__).resolve().parent.parent
+_KNOWLEDGE_DIR = _BASE_DIR / os.getenv("KNOWLEDGE_BASE_PATH", "knowledge").strip("/")
+_PDF_DIR = _BASE_DIR / os.getenv("PDF_KNOWLEDGE_BASE_PATH", "knowledge_pdf").strip("/")
+
+_KNOWLEDGE_DIR.mkdir(parents=True, exist_ok=True)
+_PDF_DIR.mkdir(parents=True, exist_ok=True)
+
 _KEEP_SECTIONS = (
-    "documenti",
-    "visti",
     "requisiti di ingresso",
-    "situazione sanitaria",
-    "vaccini",
-    "salute",
+    "visto di ingresso",
     "sicurezza",
-    "avvertenze",
-    "aree di particolare cautela",
+    "indicazioni generali",
     "rischio terrorismo",
+    "rischi ambientali",
+    "avvertenze",
+    "normative locali rilevanti",
+    "aree di particolare cautela",
+    "situazione sanitaria",
+    "strutture sanitarie",
+    "malattie presenti",
+    "vaccinazioni"
 )
 
 _DROP_SECTIONS = (
     "cronologia",
+    "in primo piano",
+    "informazioni generali",
     "ambasciata",
     "consolati",
-    "informazioni generali",
     "informazioni utili",
+    "in italia",
     "indicazioni per operatori",
     "informazioni per le aziende",
-    "in italia",
-    "moneta",
-    "mobilita",
-    "trasporti",
+    "formalità doganali",
+    "mobilità",
+    "trasporti"
 )
-
-
-# ---------------------------------------------------------------------------
-# Helpers directory
-# ---------------------------------------------------------------------------
-
-
-def _get_knowledge_dir() -> Path:
-    """Restituisce (e crea se necessario) la cartella knowledge/."""
-    base = Path(__file__).resolve().parent.parent
-    folder = os.getenv("KNOWLEDGE_BASE_PATH", "knowledge").strip("/")
-    path = base / folder
-    path.mkdir(parents=True, exist_ok=True)
-    return path
-
-
-def _get_pdf_dir() -> Path:
-    """Restituisce (e crea se necessario) la cartella knowledge_pdf/."""
-    base = Path(__file__).resolve().parent.parent
-    folder = os.getenv("PDF_KNOWLEDGE_BASE_PATH", "knowledge_pdf").strip("/")
-    path = base / folder
-    path.mkdir(parents=True, exist_ok=True)
-    return path
 
 
 # ---------------------------------------------------------------------------
@@ -98,141 +85,34 @@ def _get_pdf_dir() -> Path:
 
 
 def _clean_markdown_for_rag(text: str) -> str:
-    """Mantiene solo le sezioni rilevanti per visti/salute/sicurezza."""
     lines = text.splitlines()
     out_lines: list[str] = []
-    keep_section = True
+    
+    keep_section = False 
 
     for line in lines:
         stripped = line.strip()
-        if stripped.startswith("#"):
-            title = stripped.lstrip("#").strip().lower().strip("* ")
-            if title.startswith(_DROP_SECTIONS):
+        
+        is_markdown_header = stripped.startswith("#")
+        is_bold_header = stripped.startswith("**") and stripped.endswith("**") and len(stripped) < 100
+
+        if is_markdown_header or is_bold_header:
+            title = stripped.replace("#", "").replace("*", "").strip().lower()
+            if any(title.startswith(drop) for drop in _DROP_SECTIONS):
                 keep_section = False
-            elif title.startswith(_KEEP_SECTIONS) or title == "in primo piano":
+            elif any(title.startswith(keep) for keep in _KEEP_SECTIONS):
                 keep_section = True
 
         if keep_section:
             out_lines.append(line)
 
     cleaned = "\n".join(out_lines).strip()
+
     return cleaned if cleaned else text
-
-
-# ---------------------------------------------------------------------------
-# Blocco 1: Verifica File System + Conversione PDF
-# ---------------------------------------------------------------------------
-
-
-def _get_or_convert_markdown(pdf_path: Path) -> Path | None:
-    """
-    Restituisce il percorso al file .md, convertendo il PDF se necessario.
-    Ritorna None se la conversione fallisce.
-
-    Il file .md viene scritto solo dopo una conversione completa: nessuno stato
-    parziale viene lasciato su disco in caso di errore.
-    """
-    md_path = _get_knowledge_dir() / (pdf_path.stem + ".md")
-
-    if md_path.exists():
-        logger.debug(f"[Blocco 1 FS] Markdown già presente: {md_path}")
-        return md_path
-
-    logger.debug(f"[Blocco 1 FS] Conversione PDF → Markdown: {pdf_path}")
-    try:
-        md_text = pymupdf4llm.to_markdown(str(pdf_path))
-        cleaned = _clean_markdown_for_rag(md_text)
-        md_path.write_text(cleaned, encoding="utf-8")
-        logger.info(f"[Blocco 1 FS] Conversione completata: {md_path}")
-        return md_path
-    except Exception as e:
-        logger.error(f"[Blocco 1 FS] Errore conversione PDF: {e}")
-        # Rimuove file parziale se esiste
-        if md_path.exists():
-            md_path.unlink()
-        return None
-
-
-# ---------------------------------------------------------------------------
-# Blocco 2: Verifica LanceDB
-# ---------------------------------------------------------------------------
-
-
-def _paese_already_indexed(paese: str, vector_db) -> bool:
-    """
-    Ritorna True se il paese è già presente in LanceDB.
-    In caso di errore, ritorna False e procede con l'embedding.
-    """
-    try:
-        if not vector_db.exists():
-            logger.debug("[Blocco 2 LanceDB] Database non esiste. Procedo con embedding.")
-            return False
-
-        results = vector_db.search(
-            query=f"informazioni su {paese}",
-            limit=1,
-            filters={"paese": paese},
-        )
-        if results:
-            logger.debug(f"[Blocco 2 LanceDB] '{paese}' già indicizzato.")
-            return True
-
-        logger.debug(f"[Blocco 2 LanceDB] '{paese}' non trovato. Procedo con embedding.")
-        return False
-
-    except Exception as e:
-        logger.warning(f"[Blocco 2 LanceDB] Errore verifica ({e}). Procedo comunque con embedding.")
-        return False
-
-
-# ---------------------------------------------------------------------------
-# Chunking ed Embedding
-# ---------------------------------------------------------------------------
-
-
-def _chunk_and_embed(md_path: Path, paese: str, vector_db, knowledge_base: Knowledge) -> int:
-    """
-    Esegue chunking fisso ed embedding del file Markdown.
-
-    Ritorna il numero di chunk indicizzati, oppure 0 in caso di errore.
-    I chunk vengono contati prima dell'inserimento per avere un valore accurato
-    indipendente dall'implementazione interna di knowledge_base.insert().
-    """
-    base_metadata = {
-        "paese": paese,
-        "fonte": "Viaggiare Sicuri",
-        "source_file": md_path.name,
-    }
-
-    try:
-        chunker = FixedSizeChunking(chunk_size=CHUNK_SIZE, overlap=CHUNK_OVERLAP)
-
-        # Conta i chunk prima dell'inserimento
-        md_text = md_path.read_text(encoding="utf-8")
-        doc = Document(name=md_path.name, content=md_text, meta_data=base_metadata)
-        chunks = chunker.chunk(doc)
-
-        if not chunks:
-            logger.warning("[Embedding] Nessun chunk generato.")
-            return 0
-
-        logger.debug(f"[Embedding] {len(chunks)} chunk da indicizzare...")
-
-        reader = MarkdownReader(chunking_strategy=chunker, chunk=True)
-        knowledge_base.insert(path=str(md_path), metadata=base_metadata, reader=reader)
-
-        logger.debug(f"[Embedding] Completato: {len(chunks)} chunk indicizzati.")
-        return len(chunks)
-
-    except Exception as e:
-        logger.error(f"[Embedding] Errore: {e}")
-        return 0
-
 
 # ---------------------------------------------------------------------------
 # Entry point principale
 # ---------------------------------------------------------------------------
-
 
 def process_and_embed_document(
     file_path: str,
@@ -240,71 +120,78 @@ def process_and_embed_document(
     knowledge_base: Optional[Knowledge] = None,
 ) -> dict:
     """
-    Elabora un documento PDF dalla conversione all'indicizzazione,
-    applicando controlli di idempotenza per evitare duplicazioni.
+    Elabora un documento PDF dalla conversione all'indicizzazione.
 
     Pipeline:
-      1. Valida il file (deve essere un PDF con nome = paese, es. Italia.pdf)
-      2. [Blocco 1 FS]  Verifica se .md esiste, altrimenti converte
-      3. [Blocco 2 DB]  Verifica se il paese è già in LanceDB
+      1. Valida il file (deve essere .pdf)
+      2. Verifica se .md esiste, altrimenti converte
+      3. Verifica se il paese è già in LanceDB
       4. Chunking, embedding e upsert
-
-    Args:
-        file_path:      Percorso assoluto al file PDF.
-        vector_db:      Istanza di LanceDb (se None, usa quella dell'agente).
-        knowledge_base: Istanza di Knowledge (se None, usa quella dell'agente).
 
     Returns:
         Dict con chiavi: status, message, country, markdown_file, chunks_created.
     """
-    # Import lazy giustificato: evita dipendenza circolare con il modulo agente
     if vector_db is None or knowledge_base is None:
-        from agents.security_expert_agent import _knowledge_base, _vector_db
-        if vector_db is None:
-            vector_db = _vector_db
-        if knowledge_base is None:
-            knowledge_base = _knowledge_base
+        vector_db = vector_db or _vector_db
+        knowledge_base = knowledge_base or _knowledge_base
 
     pdf_path = Path(file_path)
 
-    # 1. Validazione
     if not pdf_path.exists():
         return {"status": "error", "message": f"File non trovato: {file_path}"}
     if pdf_path.suffix.lower() != ".pdf":
         return {"status": "error", "message": f"File non è un PDF: {file_path}"}
 
-    # Il nome del file è il paese (Italia.pdf → "Italia")
     paese = pdf_path.stem.title()
-    logger.debug(f"[Inizio] Elaborazione '{paese}' da {pdf_path.name}")
+    md_path = _KNOWLEDGE_DIR / f"{pdf_path.stem}.md"
 
-    # 2. Blocco 1: ottieni (o genera) il Markdown
-    md_path = _get_or_convert_markdown(pdf_path)
-    if md_path is None:
-        return {"status": "error", "message": f"Errore nella conversione PDF: {pdf_path.name}", "country": paese}
+    # --- Blocco 1: conversione PDF → Markdown (idempotente su FS) ---
+    if not md_path.exists():
+        logger.debug(f"[Conversione] PDF → Markdown: {pdf_path.name}")
+        try:
+            md_text = pymupdf4llm.to_markdown(str(pdf_path))
+            cleaned = _clean_markdown_for_rag(md_text)
+            md_path.write_text(cleaned, encoding="utf-8")
+            logger.info(f"[Conversione] Completata: {md_path.name}")
+        except Exception as e:
+            logger.error(f"[Conversione] Errore: {e}")
+            if md_path.exists():
+                md_path.unlink()
+            return {"status": "error", "message": f"Errore conversione PDF: {pdf_path.name}", "country": paese}
 
-    # 3. Blocco 2: verifica idempotenza su LanceDB
-    if _paese_already_indexed(paese, vector_db):
-        logger.debug(f"[Idempotenza] '{paese}' già indicizzato. Nessuna azione.")
+    # --- Blocco 2: verifica idempotenza su LanceDB ---
+    try:
+        if vector_db.exists():
+            results = vector_db.search(query=f"informazioni su {paese}", limit=1, filters={"paese": paese})
+            if results:
+                logger.debug(f"[Idempotenza] '{paese}' già indicizzato.")
+                return {
+                    "status": "idempotent",
+                    "message": f"'{paese}' già indicizzato. Nessuna azione eseguita.",
+                    "country": paese,
+                    "markdown_file": md_path.name,
+                }
+    except Exception as e:
+        logger.warning(f"[Idempotenza] Errore verifica ({e}). Procedo con embedding.")
+
+    # --- Blocco 3: chunking ed embedding ---
+    try:
+        metadata = {"paese": paese, "fonte": "Viaggiare Sicuri", "source_file": md_path.name}
+        chunker = FixedSizeChunking(chunk_size=CHUNK_SIZE, overlap=CHUNK_OVERLAP)
+        reader = MarkdownReader(chunking_strategy=chunker, chunk=True)
+
+        knowledge_base.insert(path=str(md_path), metadata=metadata, reader=reader)
+        logger.info(f"[Embedding] '{paese}' indicizzato con successo.")
+
         return {
-            "status": "idempotent",
-            "message": f"'{paese}' già indicizzato. Nessuna azione eseguita.",
+            "status": "success",
+            "message": f"'{paese}' elaborato e indicizzato con successo.",
             "country": paese,
             "markdown_file": md_path.name,
         }
-
-    # 4. Chunking ed embedding
-    chunks_created = _chunk_and_embed(md_path, paese, vector_db, knowledge_base)
-    if chunks_created == 0:
-        return {"status": "error", "message": "Errore durante embedding o nessun chunk generato.", "country": paese}
-
-    logger.debug(f"[Completamento] '{paese}' indicizzato con successo. {chunks_created} chunk.")
-    return {
-        "status": "success",
-        "message": f"'{paese}' elaborato e indicizzato con successo.",
-        "country": paese,
-        "markdown_file": md_path.name,
-        "chunks_created": chunks_created,
-    }
+    except Exception as e:
+        logger.error(f"[Embedding] Errore: {e}")
+        return {"status": "error", "message": f"Errore durante embedding: {e}", "country": paese}
 
 
 # ---------------------------------------------------------------------------
@@ -314,19 +201,13 @@ def process_and_embed_document(
 
 def startup_load_documents() -> None:
     """
-    Carica e indicizza tutti i PDF presenti nella cartella configurata nel .env.
+    Carica e indicizza tutti i PDF presenti nella cartella configurata.
     Da chiamare una sola volta al boot dell'applicazione.
-
-    Logga un riepilogo finale con contatori di successi, idempotenti ed errori.
     """
-    # Import lazy: stessa giustificazione di process_and_embed_document
-    from agents.security_expert_agent import _knowledge_base, _vector_db
-
-    pdf_dir = _get_pdf_dir()
-    pdf_files = sorted(pdf_dir.glob("*.pdf"))
+    pdf_files = sorted(_PDF_DIR.glob("*.pdf"))
 
     if not pdf_files:
-        logger.debug(f"[Startup] Nessun PDF trovato in '{pdf_dir.name}/'")
+        logger.debug(f"[Startup] Nessun PDF trovato in '{_PDF_DIR.name}/'")
         return
 
     logger.debug(f"[Startup] {len(pdf_files)} PDF da elaborare...")

@@ -11,7 +11,7 @@ def register(req: RegisterRequest):
     password_hash = bcrypt.hashpw(
         req.password.encode("utf-8"), bcrypt.gensalt()
     ).decode("utf-8")
-    ok, msg = creazione_utente(req.ruolo, req.nome, req.cognome, req.email, password_hash)
+    ok, msg = creazione_utente(req.ruolo, req.nome.capitalize(), req.cognome.capitalize(), req.email, password_hash)
     if not ok:
         raise HTTPException(status_code=409, detail=msg)
     return {"message": msg}
