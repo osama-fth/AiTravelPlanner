@@ -48,7 +48,7 @@ if not GROQ_API_KEY:
 
 _db_path = Path(os.getenv(
     "VECTOR_DB_PATH",
-    str(Path(__file__).resolve().parent.parent / "data" / "lancedb")
+    str(Path(__file__).resolve().parents[2] / "data" / "lancedb")
 ))
 _db_path.mkdir(parents=True, exist_ok=True)
 

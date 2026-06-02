@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from models.conversation_model import SessioneOut
-from services.conversation import (
+from chat.models import SessioneOut
+from chat.services import (
     delete_session_from_db,
     get_chat_history,
     get_session_name_only,

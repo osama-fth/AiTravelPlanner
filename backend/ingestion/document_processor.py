@@ -13,7 +13,7 @@ Idempotenza:
 Convenzione: il nome del file è il paese (es. Italia.pdf → "Italia").
 
 Utilizzo:
-  from helpers.document_processor import process_and_embed_document
+    from ingestion.document_processor import process_and_embed_document
   result = process_and_embed_document("/path/to/Italia.pdf")
 """
 
@@ -29,7 +29,7 @@ import pymupdf4llm
 from agno.knowledge import Knowledge
 from agno.knowledge.chunking.fixed import FixedSizeChunking
 from agno.knowledge.reader.markdown_reader import MarkdownReader
-from agents.security_expert_agent import _knowledge_base, _vector_db
+from ai.agents.security_expert_agent import _knowledge_base, _vector_db
 from dotenv import load_dotenv
 
 load_dotenv()

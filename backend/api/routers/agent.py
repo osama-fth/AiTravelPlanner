@@ -16,15 +16,15 @@ import time
 
 from fastapi import APIRouter, HTTPException
 
-from agents.coordinator_agent import create_coordinator_agent
-from helpers.session_summary_manager import CustomSessionSummaryManager
-from models.conversation_model import (
+from ai.agents.coordinator_agent import create_coordinator_agent
+from chat.session_summary_manager import CustomSessionSummaryManager
+from chat.models import (
     CancelRunRequest,
     CancelRunResponse,
     ChatRequest,
     ChatResponse,
 )
-from services.humanizer import classify_run_content, GENERIC_ERROR
+from chat.humanizer import classify_run_content, GENERIC_ERROR
 
 from agno.run.agent import RunEvent
 from agno.run.base import RunStatus

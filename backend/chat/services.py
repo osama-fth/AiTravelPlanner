@@ -19,7 +19,7 @@ import os
 import sqlite3
 from typing import Any
 
-from services.humanizer import classify_run_content, looks_like_guardrail
+from chat.humanizer import classify_run_content, looks_like_guardrail
 
 DB_CONVERSATIONS_PATH = os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db")
 

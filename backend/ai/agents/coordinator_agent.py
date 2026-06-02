@@ -23,14 +23,14 @@ from agno.db.sqlite import SqliteDb
 from agno.models.google import Gemini
 from agno.team import Team
 from agno.team.mode import TeamMode
-from agents.guardrails.prompt_injection_it import prompt_injection_guardrail
-from agents.guardrails.pii_it import pii_guardrail
+from ai.guardrails.prompt_injection_it import prompt_injection_guardrail
+from ai.guardrails.pii_it import pii_guardrail
 from agno.tools import tool
 from agno.tools.reasoning import ReasoningTools
 from dotenv import load_dotenv
 
-from agents.scout_agent import create_scout_agent
-from agents.security_expert_agent import create_safety_expert
+from ai.agents.scout_agent import create_scout_agent
+from ai.agents.security_expert_agent import create_safety_expert
 
 load_dotenv()
 
@@ -285,7 +285,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             user_id=str(user_id),
             delegate_to_all_members=True,
             add_history_to_context=True,
-            num_history_runs=10,
+            num_history_runs=20,
             share_member_interactions=True,
             markdown=True,
             show_members_responses=True,
