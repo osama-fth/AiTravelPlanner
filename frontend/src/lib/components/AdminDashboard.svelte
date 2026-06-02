@@ -78,8 +78,6 @@
 			}, 2000);
 		}
 	}
-
-	$inspect(paesi);
 </script>
 
 <div class="admin-layout">
@@ -498,7 +496,7 @@
 	}
 
 	.role-badge.admin-badge {
-		background: #3a2a5a ;
+		background: #3a2a5a;
 		color: #d8b8ff;
 	}
 
