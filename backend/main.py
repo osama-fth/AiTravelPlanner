@@ -4,10 +4,10 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from api.routers.auth import router as auth_router
-from api.routers.conversation import router as conv_router
-from api.routers.agent import router as agent_router
-from api.routers.rag import router as rag_router
+from routers.auth import router as auth_router
+from routers.conversation import router as conv_router
+from routers.agent import router as agent_router
+from routers.rag import router as rag_router
 from db.users import init_db
 from ingestion.document_processor import startup_load_documents
 

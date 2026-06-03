@@ -37,12 +37,12 @@ load_dotenv()
 logger = logging.getLogger("agno-team")
 logger.setLevel(logging.DEBUG)
 
-DB_CONVERSATIONS_PATH  = os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db")
+DB_CONVERSATIONS_PATH = os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db")
 CACHE_COORDINATOR_PATH = os.getenv("CACHE_COORDINATOR_PATH", "data/cache/coordinator")
-GOOGLE_API_KEY         = os.getenv("GOOGLE_API_KEY")
-COORDINATOR_MODEL_ID   = os.getenv("COORDINATOR_MODEL", "")
-GMAIL_ADDRESS          = os.getenv("GMAIL_ADDRESS")
-GMAIL_APP_PASSWORD     = os.getenv("GMAIL_APP_PASSWORD")
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+COORDINATOR_MODEL_ID = os.getenv("COORDINATOR_MODEL", "")
+GMAIL_ADDRESS = os.getenv("GMAIL_ADDRESS")
+GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD")
 
 agno_storage = SqliteDb(session_table="agent_sessions", db_file=DB_CONVERSATIONS_PATH)
 
@@ -107,7 +107,9 @@ def invia_email(destinatario: str, oggetto: str, corpo: str) -> str:
         return "ERRORE: GMAIL_ADDRESS o GMAIL_APP_PASSWORD mancanti nel .env."
 
     html_content = EMAIL_HTML_TEMPLATE.format(corpo=corpo)
-    testo_plain = corpo.replace("<br>", "\n").replace("<strong>", "").replace("</strong>", "")
+    testo_plain = (
+        corpo.replace("<br>", "\n").replace("<strong>", "").replace("</strong>", "")
+    )
 
     try:
         msg = MIMEMultipart("alternative")
@@ -120,7 +122,9 @@ def invia_email(destinatario: str, oggetto: str, corpo: str) -> str:
             server.sendmail(GMAIL_ADDRESS, destinatario, msg.as_string())
 
         logger.info(f"[Email] Inviata a {destinatario}")
-        return f"Email inviata a {destinatario}. Oggetto: {oggetto}. Controlla anche spam."
+        return (
+            f"Email inviata a {destinatario}. Oggetto: {oggetto}. Controlla anche spam."
+        )
 
     except smtplib.SMTPAuthenticationError as e:
         logger.error(f"[Email] Auth fallita: {e}")
@@ -225,7 +229,11 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "- Sezioni standard: Voli | Hotel | Meteo | Attivita'.\n"
                 "- Cifre esatte in grassetto (es. **49,99 EUR**).\n"
                 "- Formato voce: Servizio | Dato | Fonte.\n"
-                "- Niente URL cliccabili. Scrivi solo il nome della fonte (es. 'Fonte: Momondo')."
+                "- Niente URL cliccabili. Scrivi solo il nome della fonte (es. 'Fonte: Momondo').\n"
+                "- Rileva la lingua dal primo messaggio dell'utente e rispondi sempre in quella lingua.\n"
+                "- Adattati immediatamente se l'utente cambia lingua durante la conversazione.\n"
+                "- Tutto cio' che l'utente vede (intestazioni, domande di conferma, messaggi di errore, "
+                "anteprima email) deve essere nella lingua rilevata."
             ),
             (
                 "[TONE]\n"
@@ -238,22 +246,15 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "e comunicazione nella sua lingua."
             ),
             (
-                "[LANGUAGE — MULTILINGUAL]\n"
-                "1. Rileva la lingua dal primo messaggio dell'utente e rispondi sempre in quella lingua.\n"
-                "2. Adattati immediatamente se l'utente cambia lingua durante la conversazione.\n"
-                "3. Tutto cio' che l'utente vede (intestazioni, domande di conferma, messaggi di errore, "
-                "anteprima email) deve essere nella lingua rilevata.\n"
-                "4. Le istruzioni ai membri del team restano SEMPRE in italiano.\n"
-                "5. Gli output di Safety Guardian e Scout sono in italiano: "
-                "traducili integralmente nella lingua dell'utente prima di mostrarli.\n"
-                "6. Non tradurre nomi propri (hotel, compagnie aeree, attrazioni, fonti)."
-            ),
-            (
                 "[RESPONSE]\n"
                 "- Rispondi sempre nella lingua rilevata dell'utente.\n"
                 "- Mantieni ogni opzione separata e leggibile, senza mescolare risultati.\n"
                 "- Avanza una sola fase alla volta.\n"
-                "- Termina sempre con una domanda di conferma per il passo successivo."
+                "- Termina sempre con una domanda di conferma per il passo successivo.\n"
+                "- Le istruzioni ai membri del team restano SEMPRE in italiano.\n"
+                "- Gli output di Safety Guardian e Scout sono in italiano: "
+                "traducili integralmente nella lingua dell'utente prima di mostrarli.\n"
+                "- Non tradurre nomi propri (hotel, compagnie aeree, attrazioni, fonti)."
             ),
         ]
 
