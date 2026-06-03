@@ -5,10 +5,7 @@ Architettura:
   - Voli:         Custom Tool `search_flights` (CLI fli), output JSON
   - Hotel:        WebSearchTools (Brave)
   - Attivita/POI: WebSearchTools (Brave)
-  - Meteo:        Open-Meteo (Geocoding + Forecast / Climate fallback)
-
-Integrazione:
-  - Membro del Team Agno orchestrato dal Coordinator.
+  - Meteo:        Open-Meteo 
 """
 
 from __future__ import annotations
@@ -17,7 +14,7 @@ import json
 import os
 import logging
 import subprocess
-from datetime import date, timedelta
+from datetime import date
 
 import requests
 from agno.agent import Agent
@@ -89,7 +86,7 @@ get_city_weather_instructions = (
 
 
 # ===========================================================================
-# TOOL — Meteo (Open-Meteo)
+# TOOL — Meteo
 # ===========================================================================
 @tool(name="get_city_weather", show_result=True, instructions=get_city_weather_instructions)
 def get_city_weather(city: str, start_date: str, end_date: str, api_type: str) -> str:
@@ -184,7 +181,7 @@ def get_city_weather(city: str, start_date: str, end_date: str, api_type: str) -
 
 
 # ===========================================================================
-# TOOL — Voli (CLI fli)
+# TOOL — Voli 
 # ===========================================================================
 @tool(name="search_flights", show_result=True, instructions=search_flights_instructions)
 def search_flights(
@@ -226,10 +223,6 @@ def search_flights(
         logger.error(f"[Voli] System error: {e}")
         return f"Errore di sistema voli: {e}"
 
-
-# ===========================================================================
-# FACTORY
-# ===========================================================================
 def create_scout_agent() -> Agent:
     """Crea e restituisce lo Scout Agent."""
     if not GOOGLE_API_KEY:

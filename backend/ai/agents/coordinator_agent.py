@@ -3,11 +3,10 @@ Coordinator Agent
 ============================================
 Architettura:
   - Team Agno con TeamMode.coordinate
-  - Leader:  Gemini
-  - Members: Safety Guardian, Scout Agent
-  - Tools:   invia_email() via SMTP Gmail + App Password
+  - Model:  Gemini
+  - Members: Safety Expert, Scout Agent
+  - Tools:   invia_email(), ReasoningTools 
   - Storage: SqliteDb per persistenza sessioni
-  - UI:      Unico responsabile della formattazione Markdown per l'utente finale.
 """
 
 from __future__ import annotations
@@ -47,7 +46,7 @@ GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD")
 agno_storage = SqliteDb(session_table="agent_sessions", db_file=DB_CONVERSATIONS_PATH)
 
 SMTP_HOST = "smtp.gmail.com"
-SMTP_PORT = 465  # SSL
+SMTP_PORT = 465 
 
 EMAIL_HTML_TEMPLATE = """<!DOCTYPE html>
 <html>
@@ -69,6 +68,7 @@ EMAIL_HTML_TEMPLATE = """<!DOCTYPE html>
     <div class="foot"><p>Riepilogo automatico generato dal tuo assistente di viaggio AI.</p></div>
   </div>
 </body></html>"""
+
 
 REASONING_FEW_SHOT = """
 Usa think() prima di ogni delega o decisione strutturale.
@@ -134,11 +134,8 @@ def invia_email(destinatario: str, oggetto: str, corpo: str) -> str:
         return f"Errore imprevisto durante l'invio: {e}"
 
 
-# ---------------------------------------------------------------------------
-# Factory
-# ---------------------------------------------------------------------------
 def create_coordinator_agent(user_id: int, session_id: str) -> Team:
-    """Crea il Team Leader Agent. Le eccezioni vanno gestite a livello UI."""
+    """Crea il Coordinator Agent."""
     try:
         if not GOOGLE_API_KEY:
             raise ValueError("GOOGLE_API_KEY non trovata nel .env.")
@@ -153,7 +150,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "[CONTEXT]\n"
                 "Sei il Travel Coordinator di AiTravelPlanner, leader di un team multi-agente.\n"
                 "Membri del team:\n"
-                "  - Safety Guardian: interroga la knowledge base ufficiale su visti, salute e sicurezza. "
+                "  - Safety Expert: interroga la knowledge base ufficiale su visti, salute e sicurezza. "
                 "Gli passi solo il nome del paese; e' lui a pianificare e condurre tutte le ricerche necessarie.\n"
                 "  - Scout Agent: recupera dati reali dal web (voli, hotel, meteo, attivita'). "
                 "Non ha memoria tra delegazioni: ogni istruzione deve essere autonoma e completa.\n"
@@ -169,11 +166,11 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "\n"
                 "FASE 0 — SAFETY CHECK (Fail Fast)\n"
                 "Trigger: appena l'utente menziona una destinazione, interrompi qualsiasi altro flusso.\n"
-                "Delega al Safety Guardian passando SOLO il nome del paese "
+                "Delega al Safety Expert passando SOLO il nome del paese "
                 "(se l'utente cita una citta', ricava tu il paese). "
-                "Il Safety Guardian gestira' autonomamente tutte le query necessarie.\n"
+                "Il Safety Expert gestira' autonomamente tutte le query necessarie.\n"
                 "\n"
-                "Ricezione risposta Safety Guardian (sempre in italiano — traducila prima di mostrarla):\n"
+                "Ricezione risposta Safety Expert (sempre in italiano — traducila prima di mostrarla):\n"
                 "- Contiene 'ALLERTA CRITICA': mostrala in '## Avvertenze di Sicurezza', "
                 "chiedi conferma esplicita ('Procedo / Cambio destinazione') nella lingua dell'utente. "
                 "Non procedere senza risposta affermativa. "
@@ -252,7 +249,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "- Avanza una sola fase alla volta.\n"
                 "- Termina sempre con una domanda di conferma per il passo successivo.\n"
                 "- Le istruzioni ai membri del team restano SEMPRE in italiano.\n"
-                "- Gli output di Safety Guardian e Scout sono in italiano: "
+                "- Gli output di Safety Expert e Scout sono in italiano: "
                 "traducili integralmente nella lingua dell'utente prima di mostrarli.\n"
                 "- Non tradurre nomi propri (hotel, compagnie aeree, attrazioni, fonti)."
             ),
@@ -266,7 +263,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 id=COORDINATOR_MODEL_ID,
                 api_key=GOOGLE_API_KEY,
                 cache_response=True,
-                cache_ttl=3600,
+                cache_ttl=3600, # 1 ora
                 cache_dir=CACHE_COORDINATOR_PATH,
             ),
             members=[safety_expert, scout],
@@ -286,7 +283,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
             user_id=str(user_id),
             delegate_to_all_members=True,
             add_history_to_context=True,
-            num_history_runs=20,
+            num_history_runs=10,
             share_member_interactions=True,
             markdown=True,
             show_members_responses=True,

@@ -1,3 +1,7 @@
+"""
+Router FastAPI per la gestione degli utenti (registrazione, login, cancellazione) e per l'elenco dei paesi disponibili.
+"""
+
 from fastapi import APIRouter, HTTPException
 import bcrypt
 

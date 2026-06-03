@@ -11,10 +11,6 @@ Idempotenza:
   - LanceDB: salta embedding se il paese è già indicizzato
 
 Convenzione: il nome del file è il paese (es. Italia.pdf → "Italia").
-
-Utilizzo:
-    from ingestion.document_processor import process_and_embed_document
-  result = process_and_embed_document("/path/to/Italia.pdf")
 """
 
 from __future__ import annotations
@@ -82,8 +78,6 @@ _DROP_SECTIONS = (
 # ---------------------------------------------------------------------------
 # Pulizia Markdown
 # ---------------------------------------------------------------------------
-
-
 def _clean_markdown_for_rag(text: str) -> str:
     lines = text.splitlines()
     out_lines: list[str] = []
@@ -113,7 +107,6 @@ def _clean_markdown_for_rag(text: str) -> str:
 # ---------------------------------------------------------------------------
 # Entry point principale
 # ---------------------------------------------------------------------------
-
 def process_and_embed_document(
     file_path: str,
     vector_db=None,
@@ -127,9 +120,6 @@ def process_and_embed_document(
       2. Verifica se .md esiste, altrimenti converte
       3. Verifica se il paese è già in LanceDB
       4. Chunking, embedding e upsert
-
-    Returns:
-        Dict con chiavi: status, message, country, markdown_file, chunks_created.
     """
     if vector_db is None or knowledge_base is None:
         vector_db = vector_db or _vector_db
@@ -197,8 +187,6 @@ def process_and_embed_document(
 # ---------------------------------------------------------------------------
 # Startup: caricamento documenti al boot
 # ---------------------------------------------------------------------------
-
-
 def startup_load_documents() -> None:
     """
     Carica e indicizza tutti i PDF presenti nella cartella configurata.

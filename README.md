@@ -29,7 +29,7 @@ Realizzazione di un sistema multi-agente avanzato per la pianificazione di viagg
 L'intero nucleo di intelligenza artificiale è stato progettato enfatizzando basse latenze, prevenzione delle allucinazioni e isolamento dei task. 
 
 ### Motori di Inferenza (LLMs)
-* **Groq (Llama-3.1-8b):** Utilizzato dal *Safety Guardian Agent*. Sfruttando le LPU (Language Processing Units) di Groq, l'agente è in grado di processare enormi porzioni di contesto recuperate dal Vector DB e generare sintesi istantanee.
+* **Groq (Llama-3.1-8b):** Utilizzato dal *Safety Expert Agent*. Sfruttando le LPU (Language Processing Units) di Groq, l'agente è in grado di processare enormi porzioni di contesto recuperate dal Vector DB e generare sintesi istantanee.
 * **Google Gemini (Flash/Flash-lite):** Utilizzato dal *Travel Coordinator* e dallo *Scout Agent* per compiti di reasoning logico (chain-of-thought) e di interazione con tool esterni. 
 
 ### Architettura RAG (Retrieval-Augmented Generation)
@@ -62,7 +62,7 @@ Il framework **Agno** (ex Phidata) orchestra la cooperazione tra tre agenti dist
    * **Ricerca Meteo:** Implementa una logica dinamica sull'API *Open-Meteo*. L'LLM calcola la differenza tra la data di partenza e la data attuale: se < 16 giorni interroga le API `forecast`, se > 16 giorni sceglie autonomamente l'API `climate` recuperando medie storiche dal 1991.
    * **Hotel/Attrazioni:** Usa nativamente l'API di DuckDuckGo per ricerche web.
 
-3. **Safety Guardian (L'Esperto RAG)**
+3. **Safety Expert (L'Esperto RAG)**
    * **Ruolo:** Agente isolato. Non ha accesso a ricerche web esterne, ma esclusivamente al tool `search_country_knowledge` che fa retrieval su LanceDB. In questo modo si garantisce zero allucinazioni sui protocolli sanitari e burocratici.
 
 ---

@@ -24,7 +24,6 @@ load_dotenv()
 
 router = APIRouter(prefix="/rt_rag")
 
-# Directory
 _current_dir = Path(__file__).resolve().parents[2]
 PDF_DIR = _current_dir / os.getenv("PDF_KNOWLEDGE_BASE_PATH", "knowledge_pdf").strip("/")
 PDF_DIR.mkdir(exist_ok=True)
@@ -43,11 +42,9 @@ async def upload_document(file: UploadFile = File(...)):
     pdf_path = PDF_DIR / raw_name
 
     try:
-        # Salva direttamente nella destinazione finale
         with pdf_path.open("wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
 
-        # Elabora
         result = process_and_embed_document(str(pdf_path), _vector_db, _knowledge_base)
 
         return {

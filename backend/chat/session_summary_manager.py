@@ -1,5 +1,5 @@
 """
-Helper for async session summaries and session naming.
+Helper per riassunto asincrono delle sessioni e denominazione.
 """
 
 from __future__ import annotations
