@@ -24,7 +24,6 @@
 			goto('/login');
 			return;
 		}
-		// Inizializza sessione e carica storico
 		storeConversation.newChat(userId);
 		await storeConversation.fetchSessions(userId);
 		titolo = `Ciao ${user.nome}, pianifichiamo un nuovo viaggio!`;

@@ -53,11 +53,9 @@
 		const sessionId = storeConversation.currentSessionId;
 		const isFirst = storeConversation.nuovaChat;
 
-		// messaggio utente: sempre visibile in chat
 		storeConversation.messages.push({ role: 'user', content: message });
 		inputValue = '';
 
-		// Titolo provvisorio immediato (testo utente troncato)
 		if (isFirst) {
 			titolo = message.length > 60 ? message.slice(0, 57) + '...' : message;
 		}
@@ -73,23 +71,15 @@
 			});
 		}
 
-		// Considero la sessione "esistente" su DB solo se la run è stata persistita
-		// (ok dal modello oppure blocked dal guardrail e salvata manualmente).
 		const isPersisted = !!result && PERSISTED_STATUSES.has(result.status ?? '');
 
 		if (isFirst && isPersisted) {
-			// Titolo definitivo dall'LLM (lo legge dal DB)
 			const llmName = await storeConversation.fetchSessionName(sessionId);
 			if (llmName) titolo = llmName;
 
 			await storeConversation.fetchSessions(userId);
 			storeConversation.nuovaChat = false;
 		}
-
-		// Se invece il primo messaggio ha generato un errore tecnico/timeout/cancel,
-		// non flippiamo nuovaChat: l'utente al refresh non vedrà nulla (coerente),
-		// e in questa stessa pagina può riprovare. Se vuole "abbandonare" il
-		// messaggio user effimero, basta cliccare "Nuova chat".
 
 		cancelRequested = false;
 		await scrollToBottom();
@@ -424,7 +414,6 @@
 		}
 	}
 
-	/* Input */
 	.input-area {
 		height: fit-content;
 		padding: 20px 60px;
