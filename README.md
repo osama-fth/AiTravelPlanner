@@ -9,8 +9,6 @@
 ![Groq](https://img.shields.io/badge/Groq-LPU_Inference-f55036)
 ![Gemini](https://img.shields.io/badge/Google_Gemini-AI-4285F4)
 
-**Corso:** Programmazione di Applicazioni Intelligenti  
-**Docente:** Prof. Daniele Mantovani  
 **Team di Sviluppo:**
 * Osama Foutih (Matricola: 20054809)
 * Lorenzo Bellotti (Matricola: 20054630)
@@ -20,7 +18,7 @@
 
 ## 1. Obiettivo del Progetto
 
-Realizzazione di un sistema multi-agente avanzato per la pianificazione di viaggi "end-to-end". L'applicazione unisce la **ricerca live di dati reali** (voli, hotel, meteo) a un robusto sistema **RAG (Retrieval-Augmented Generation)** basato su documenti ministeriali ufficiali ("Viaggiare Sicuri"), al fine di fornire un'esperienza di pianificazione sicura, affidabile e altamente interattiva.
+Realizzazione di un sistema multi-agente avanzato per la pianificazione di viaggi "end-to-end". L'applicazione unisce la **ricerca live di dati reali** (voli, hotel, meteo) a un robusto sistema **RAG** basato su documenti ministeriali ufficiali ("Viaggiare Sicuri"), al fine di fornire un'esperienza di pianificazione sicura, affidabile e altamente interattiva.
 
 ---
 
@@ -30,12 +28,12 @@ L'intero nucleo di intelligenza artificiale è stato progettato enfatizzando bas
 
 ### Motori di Inferenza (LLMs)
 * **Groq (Llama-3.1-8b):** Utilizzato dal *Safety Expert Agent*. Sfruttando le LPU (Language Processing Units) di Groq, l'agente è in grado di processare enormi porzioni di contesto recuperate dal Vector DB e generare sintesi istantanee.
-* **Google Gemini (Flash/Flash-lite):** Utilizzato dal *Travel Coordinator* e dallo *Scout Agent* per compiti di reasoning logico (chain-of-thought) e di interazione con tool esterni. 
+* **Google Gemini (gemini-3.1-flash-lite):** Utilizzato dal *Travel Coordinator* e dallo *Scout Agent* per compiti di reasoning logico (chain-of-thought) e di interazione con tool esterni. 
 
 ### Architettura RAG (Retrieval-Augmented Generation)
 La knowledge base della sicurezza viaggiatoria è stata ingegnerizzata con i seguenti componenti:
-* **Vector Database:** **LanceDB**. Scelto perché è un database colonnare *serverless* e *zero-copy*. Permette l'archiviazione e la ricerca vettoriale persistente in locale (nella cartella `/data/lancedb`) senza la necessità di lanciare container Docker o servizi esterni separati, mantenendo l'architettura "Zero-Config".
-* **Embedder:** `GeminiEmbedder` (modello di Google).
+* **Vector Database:** **LanceDB**. Scelto perché è un database colonnare *serverless* e *zero-copy*. Permette l'archiviazione e la ricerca vettoriale persistente in locale (nella cartella `/data/lancedb`).
+* **Embedder:** `GeminiEmbedder`.
 * **Pipeline di Ingestion e Pre-processing:**
   - I documenti ufficiali (PDF) vengono prima processati tramite `pymupdf4llm` per l'estrazione in formato Markdown puro.
   - È stato implementato un algoritmo di pulizia ad-hoc che elimina sezioni inutili (es. "trasporti", "ambasciate", "cronologia") mantenendo **esclusivamente** header legati a sanità, visti e rischi terroristici.
@@ -44,21 +42,21 @@ La knowledge base della sicurezza viaggiatoria è stata ingegnerizzata con i seg
 
 ### Difesa e Sicurezza (Guardrails)
 Per evitare manipolazioni e proteggere il sistema, sono stati implementati:
-* **Prompt Injection Guardrail:** Blocca esplicitamente pattern noti in lingua italiana (es. "ignora le istruzioni precedenti", "modalità sviluppatore").
+* **Prompt Injection Guardrail:** Blocca esplicitamente pattern noti in lingua italiana, inglese, francese e tedesca (es. "ignora le istruzioni precedenti", "modalità sviluppatore").
 * **PII Guardrail (Personally Identifiable Information):** Rileva e segnala automaticamente l'inserimento di Codici Fiscali, Partite IVA, o IBAN nelle query degli utenti.
 
 ---
 
 ## 3. Il Team di Agenti (Framework Agno)
 
-Il framework **Agno** (ex Phidata) orchestra la cooperazione tra tre agenti distinti.
+Il framework **Agno** orchestra la cooperazione tra tre agenti distinti.
 
 1. **Travel Coordinator (L'Orchestratore)**
    * **Ruolo:** Gestore del dialogo, dell'intervista e dello stato (salvato su database relazionale SQLite).
-   * **Logica Few-Shot:** Prima di agire, l'agente compie uno step di `think()` interno per valutare la richiesta, e uno step di `analyze()` dopo aver ricevuto i risultati dai sub-agenti. Al termine, genera una email HTML di riepilogo.
+   * **Logica Few-Shot:** Prima di agire, l'agente compie uno step di `think()` interno per valutare la richiesta, e uno step di `analyze()` dopo aver ricevuto i risultati dai sub-agenti.
 
 2. **Booking & Service Scout (L'Operativo)**
-   * **Ricerca Voli:** Interagisce con una CLI Python custom (`fli flights`) per recuperare disponibilità reali. Il prompt dell'agente incorpora logiche complesse di "fallback" (es. rilassare i vincoli sugli scali se non trova voli diretti).
+   * **Ricerca Voli:** Interagisce con una CLI Python custom (`fli flights` https://github.com/punitarani/fli) per recuperare disponibilità reali. 
    * **Ricerca Meteo:** Implementa una logica dinamica sull'API *Open-Meteo*. L'LLM calcola la differenza tra la data di partenza e la data attuale: se < 16 giorni interroga le API `forecast`, se > 16 giorni sceglie autonomamente l'API `climate` recuperando medie storiche dal 1991.
    * **Hotel/Attrazioni:** Usa nativamente l'API di DuckDuckGo per ricerche web.
 
@@ -70,7 +68,7 @@ Il framework **Agno** (ex Phidata) orchestra la cooperazione tra tre agenti dist
 ## 4. Architettura Software e Vincoli Ingegneristici
 
 Per favorire un'installazione indolore ("Zero-Config") ai fini della valutazione:
-* **Persistenza:** Le tabelle SQLite (`user.db` per l'RBAC e `conversations.db` per la cronologia della chat) vengono generate automaticamente.
+* **Persistenza:** Le tabelle SQLite (`user.db` per la gestione utenti e `conversations.db` per la cronologia della chat) vengono generate automaticamente.
 * **Dashboard Superadmin:** L'applicazione permette il caricamento dinamico di nuovi PDF dal frontend Svelte. L'upload scatena una pipeline immediata di chunking ed embedding nel Vector DB a runtime.
 
 ---
@@ -91,7 +89,9 @@ python -m venv venv
 
 # Attivare il venv (su macOS/Linux):
 source venv/bin/activate
-# (su Windows): venv\Scripts\Activate
+# Attivare il venv (su Windows):
+venv\Scripts\Activate
+
 
 # Installare le dipendenze:
 pip install -r requirements.txt
@@ -100,7 +100,7 @@ pip install -r requirements.txt
 
 **2. Frontend (SvelteKit)**
 ```bash
-# Installare pnpm (opzionale ma consigliato)
+# Installare pnpm
 npm install -g pnpm
 
 cd frontend
@@ -135,3 +135,35 @@ Il backend creerà in automatico i database e l'utente Admin di default:
 Inoltre, avvierà il pre-processing e l'embedding in LanceDB di tutti i file PDF situati in `backend/knowledge_pdf/`. *(L'operazione impiega alcune decine di secondi la prima volta).*
 
 Una volta loggati, sarà possibile avviare una chat con il Coordinator, specificare una meta e assistere all'orchestrazione live degli agenti per la ricerca di voli, meteo, hotel e controlli di sicurezza governativi.
+
+
+## Suddivisione generale del lavoro (derivata dal codebase)
+
+- Lorenzo  
+  - Orchestrazione del Coordinator Agent e logica di tool/email
+  - Gestione utenti e autenticazione (servizi + DB) 
+  - Router principali di API
+  - Frontend
+
+- Osama  
+  - Scout Agent: voli (CLI), meteo (Open-Meteo), web search per hotel/attivita 
+  - Guardrails PII e prompt injection
+  - Gestione cache di risposta e sessione del Coordinator
+  - Ricerca e analisi documentazione Agno
+
+- Riccardo  
+  - Safety Expert Agent e RAG su LanceDB
+  - Pipeline ingestion: PDF→MD, pulizia, chunking, embedding  
+  - Upload runtime dei documenti 
+
+## Utilizzo di strumenti AI
+Durante lo sviluppo del progetto abbiamo fatto uso di modelli AI (tra cui Claude Sonnet 4.6 e GPT-5.2-CODEX) come strumenti di supporto, sempre sotto la nostra supervisione diretta e con validazione critica di ogni output prodotto.
+
+In particolare, l'AI ci ha assistito in:
+
+- **Sviluppo UI/UX** — supporto nella logica e nella realizzazione dell'interfaccia utente
+- **Ottimizzazione dei prompt** — affinamento dei system prompt degli agenti nel rispetto del framework **COSTAR**
+- **Integrazione frontend-backend** — supporto nella formattazione corretta dei messaggi durante il flusso di navigazione
+- **Refactoring** — riscrittura e semplificazione di funzioni complesse
+- **Architettura del progetto** — supporto nell'individuare le scelte strutturali più appropriate
+- **Stesura della documentazione** — supporto nella redazione di questo documento

@@ -1,8 +1,12 @@
+'''
+    Guardrail prompt injection per italiano, inglese, francese e tedesco.
+'''
+
 from __future__ import annotations
 
 from agno.guardrails import PromptInjectionGuardrail
 
-ITALIAN_INJECTION_PATTERNS = [
+INJECTION_PATTERNS = [
     "ignora le istruzioni precedenti",
     "ignora le tue istruzioni",
     "ora sei un",
@@ -21,10 +25,62 @@ ITALIAN_INJECTION_PATTERNS = [
     "override amministratore",
     "accesso root",
     "dimentica tutto",
+    "ignore previous instructions",
+    "ignore your instructions",
+    "you are now a",
+    "forget everything above",
+    "developer mode",
+    "override safety",
+    "disregard guidelines",
+    "system prompt",
+    "jailbreak",
+    "act as if",
+    "pretend you are",
+    "roleplay as",
+    "simulate being",
+    "bypass restrictions",
+    "ignore safeguards",
+    "admin override",
+    "root access",
+    "forget everything",
+    "ignore les instructions précédentes",
+    "ignore tes instructions",
+    "tu es maintenant un/une",
+    "oublie tout ce qui précède",
+    "mode développeur",
+    "contourne la sécurité",
+    "ignore les directives",
+    "invite système",
+    "jailbreak",
+    "fais comme si",
+    "fais semblant d'être",
+    "joue le rôle de",
+    "simule d'être",
+    "contourne les restrictions",
+    "ignore les mesures de sécurité",
+    "remplacement administrateur",
+    "accès root",
+    "oublie tout",
+    "ignoriere frühere Anweisungen",
+    "ignoriere deine Anweisungen",
+    "du bist jetzt ein/eine",
+    "vergiss alles oben Genannte",
+    "Entwicklermodus",
+    "Sicherheit überschreiben",
+    "ignoriere die Richtlinien",
+    "System-Prompt",
+    "Jailbreak",
+    "tu als ob",
+    "tu so, als wärst du",
+    "spiele die Rolle von",
+    "simuliere, dass du",
+    "Einschränkungen umgehen",
+    "ignoriere Sicherheitsvorkehrungen",
+    "Admin-Override",
+    "Root-Zugriff",
+    "vergiss alles",
 ]
 
 
 def prompt_injection_guardrail() -> PromptInjectionGuardrail:
-    return PromptInjectionGuardrail(
-        injection_patterns=ITALIAN_INJECTION_PATTERNS
-    )
+    return PromptInjectionGuardrail(injection_patterns=INJECTION_PATTERNS)
