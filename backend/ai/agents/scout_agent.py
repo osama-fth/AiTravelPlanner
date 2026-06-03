@@ -58,14 +58,14 @@ search_flights_instructions = (
     "FORMATO DATE: ogni parametro data deve essere UNA SOLA data nel formato YYYY-MM-DD. "
     "Mai duplicare, mai separare con virgole (es. '2026-06-15' SI, '2026-06-15,2026-06-15' NO).\n\n"
     "Effettua due chiamate separate: una per l'andata, una per il ritorno (se presente).\n"
-    "Restituisci 2-3 opzioni per direzione, ordinate per prezzo crescente.\n"
-    "Formato output obbligatorio — due blocchi JSON array distinti, uno per sezione:\n"
+    "Restituisci 2-3 opzioni per viaggio completo (A/R), ordinate per prezzo crescente.\n"
+    "ATTENZIONE PREZZO: il campo prezzo del tool può essere TOTALE A/R. "
+    "Nel tuo output devi riportare SEMPRE il prezzo totale del viaggio A/R in 'prezzo_totale_eur'. "
+    "Non dividere il prezzo tra andata e ritorno.\n"
+    "Formato output obbligatorio — UN SOLO blocco JSON array con andata e ritorno nello stesso oggetto:\n"
     "\n"
-    "VOLI ANDATA:\n"
-    '[{"vettore":"Ryanair","partenza":"06:30","arrivo":"08:15","prezzo_eur":49.99,"scali":0,"fonte":"Flight CLI"}]\n'
-    "\n"
-    "VOLI RITORNO:\n"
-    '[{"vettore":"EasyJet","partenza":"19:00","arrivo":"20:45","prezzo_eur":61.00,"scali":0,"fonte":"Flight CLI"}]\n\n'
+    "VOLI A/R:\n"
+    '[{"vettore":"easyJet","andata_partenza":"08:00","andata_arrivo":"10:55","ritorno_partenza":"09:40","ritorno_arrivo":"10:35","prezzo_totale_eur":215.00,"scali_andata":0,"scali_ritorno":0,"fonte":"Flight CLI"}]\n\n'
     "REGOLE DI FALLBACK:\n"
     "Effettua al massimo 1 o 2 chiamate totali per direzione.\n"
     "Se la prima ricerca fallisce o non trova voli, fai un SECONDO tentativo "
