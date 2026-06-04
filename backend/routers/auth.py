@@ -1,8 +1,12 @@
+"""
+Router FastAPI per la gestione degli utenti (registrazione, login, cancellazione) e per l'elenco dei paesi disponibili.
+"""
+
 from fastapi import APIRouter, HTTPException
 import bcrypt
 
-from models.auth_model import RegisterRequest, LoginRequest, DeleteRequest, UserResponse
-from services.auth import creazione_utente, elenco_utenti, login_utente, cancellazione_utente, elenco_paesi
+from auth.models import RegisterRequest, LoginRequest, DeleteRequest, UserResponse
+from auth.services import creazione_utente, elenco_utenti, login_utente, cancellazione_utente, elenco_paesi
 
 router = APIRouter(prefix="/auth")
 

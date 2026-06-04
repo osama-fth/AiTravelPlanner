@@ -4,12 +4,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from routers.rt_auth import router as auth_router
-from routers.rt_conversation import router as conv_router
-from routers.rt_agent import router as agent_router
-from routers.rt_rag import router as rag_router
-from helpers.db import init_db
-from helpers.document_processor import startup_load_documents
+from routers.auth import router as auth_router
+from routers.conversation import router as conv_router
+from routers.agent import router as agent_router
+from routers.rag import router as rag_router
+from db.users import init_db
+from ingestion.document_processor import startup_load_documents
 
 # Inizializzazione
 init_db()

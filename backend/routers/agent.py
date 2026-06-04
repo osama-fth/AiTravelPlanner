@@ -16,15 +16,15 @@ import time
 
 from fastapi import APIRouter, HTTPException
 
-from agents.coordinator_agent import create_coordinator_agent
-from helpers.session_summary_manager import CustomSessionSummaryManager
-from models.conversation_model import (
+from ai.agents.coordinator_agent import create_coordinator_agent
+from chat.session_summary_manager import CustomSessionSummaryManager
+from chat.models import (
     CancelRunRequest,
     CancelRunResponse,
     ChatRequest,
     ChatResponse,
 )
-from services.humanizer import classify_run_content, GENERIC_ERROR
+from chat.humanizer import classify_run_content, GENERIC_ERROR
 
 from agno.run.agent import RunEvent
 from agno.run.base import RunStatus
@@ -32,9 +32,6 @@ from agno.run.team import TeamRunEvent
 
 router = APIRouter(prefix="/agent")
 
-# ---------------------------------------------------------------------------
-# Stato delle run attive (per supporto cancel)
-# ---------------------------------------------------------------------------
 RUNS_LOCK = threading.Lock()
 ACTIVE_RUNS: dict[str, dict] = {}
 RUN_TIMEOUT_SECONDS = 120
@@ -42,7 +39,6 @@ RUN_TIMEOUT_SECONDS = 120
 # ---------------------------------------------------------------------------
 # Rotte
 # ---------------------------------------------------------------------------
-
 @router.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
     # 1. Setup del team
@@ -66,7 +62,6 @@ def chat(req: ChatRequest):
     try:
         for chunk in team.run(req.message, stream=True, stream_events=True):
 
-            # registro la run attiva per consentire il cancel
             chunk_run_id = getattr(chunk, "run_id", None)
             if run_id is None and chunk_run_id:
                 run_id = chunk_run_id
@@ -83,8 +78,6 @@ def chat(req: ChatRequest):
                 break
 
             elif run_error_event is not None and event == run_error_event:
-                # In stream mode Agno trasforma il blocco guardrail in TeamRunError:
-                # il content può essere il messaggio raw del guardrail o un errore tecnico.
                 error_text = str(
                     getattr(chunk, "content", "")
                     or getattr(chunk, "error", "")
@@ -119,7 +112,7 @@ def chat(req: ChatRequest):
         )
 
     if error_text:
-        # qui viene classificato sia il guardrail (-> blocked) sia l'errore tecnico (-> error)
+        # Classificazione dell'errore tramite humanizer (es. 429 o guardrail)
         human, status = classify_run_content(error_text)
         return ChatResponse(response=human, status=status)
 
@@ -139,7 +132,7 @@ def chat(req: ChatRequest):
     if not response_text:
         return ChatResponse(response=GENERIC_ERROR, status="empty")
 
-    # 4. OK: summary+rename ogni 5 run in background e ritorno
+    # 4. OK: summary+rename ogni tot run in background e ritorno
     try:
         CustomSessionSummaryManager().schedule_if_needed(team=team, session_id=req.session_id)
     except Exception:

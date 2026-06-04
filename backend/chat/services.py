@@ -1,15 +1,5 @@
 """
 Servizi di persistenza per le conversazioni.
-
-Note di architettura:
-- Lo storage di Agno (SqliteDb) salva le sessioni nella tabella `agent_sessions`.
-- In stream mode, quando un guardrail blocca, Agno emette un evento TeamRunError
-  e persiste comunque la run nel DB. Il `content` della run salvata è il
-  messaggio RAW del guardrail. In `get_chat_history` lo intercettiamo e lo
-  sostituiamo con il testo umanizzato in italiano, marcando lo status come 'blocked'.
-- Quando un guardrail blocca il PRIMO messaggio di una sessione, Agno non lancia
-  l'autogenerazione del session_name. Per evitare titoli vuoti in sidebar usiamo
-  come fallback il primo messaggio utente troncato.
 """
 
 from __future__ import annotations
@@ -19,7 +9,7 @@ import os
 import sqlite3
 from typing import Any
 
-from services.humanizer import classify_run_content, looks_like_guardrail
+from chat.humanizer import classify_run_content, looks_like_guardrail
 
 DB_CONVERSATIONS_PATH = os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db")
 
@@ -185,9 +175,7 @@ def get_chat_history(session_id: str) -> list:
 
 def get_sessioni_utente(user_id: int) -> list:
     """
-    Restituisce l'elenco delle sessioni di un utente con titolo già risolto.
-    Niente istanziazione del team: tutto direttamente dal DB (più veloce e
-    funziona anche per sessioni create da guardrail bloccati).
+    Restituisce l'elenco delle sessioni di un utente.
     """
     with _connect() as conn:
         if not conn.execute(
@@ -214,7 +202,6 @@ def get_sessioni_utente(user_id: int) -> list:
 def get_session_name_only(session_id: str) -> str | None:
     """
     Legge il nome della sessione direttamente dal DB.
-    Usa la stessa logica di fallback di `get_sessioni_utente`.
     """
     with _connect() as conn:
         if not conn.execute(

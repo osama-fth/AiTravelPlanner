@@ -41,7 +41,7 @@
 			if (logged) goto('/dashboard');
 			else error = 'Registrazione ok, ma login fallito.';
 		} else {
-			error = 'Registrazione fallita. Email già in uso?';
+			error = 'Registrazione fallita.';
 		}
 		loading = false;
 	}

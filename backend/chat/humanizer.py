@@ -1,13 +1,5 @@
 """
 Classificazione e umanizzazione dei messaggi tecnici/guardrail.
-
-In stream mode Agno NON solleva InputCheckError: emette un evento TeamRunError
-il cui `content` contiene il messaggio raw del guardrail
-(es. "Potential jailbreaking or prompt injection detected.").
-
-Inoltre Agno persiste lui la run bloccata nel DB con quel content. Per ottenere
-un comportamento coerente sia nello stream sia nella lettura dello storico
-chiamiamo `classify_run_content` in entrambi i punti.
 """
 
 from __future__ import annotations
@@ -18,7 +10,7 @@ MessageStatus = Literal["ok", "blocked", "error"]
 
 
 # ---------------------------------------------------------------------------
-# Pattern noti dei guardrail Agno (default messages)
+# Pattern noti dei guardrail Agno 
 # ---------------------------------------------------------------------------
 GUARDRAIL_PATTERNS: dict[str, tuple[list[str], str]] = {
     "prompt_injection": (
@@ -35,17 +27,9 @@ GUARDRAIL_PATTERNS: dict[str, tuple[list[str], str]] = {
             "(es. codice fiscale, IBAN, numero di telefono). Rimuovili e riprova."
         ),
     ),
-    "moderation": (
-        ["moderation", "flagged content"],
-        (
-            "La richiesta è stata bloccata dai controlli di contenuto. "
-            "Riformula la domanda in modo neutro."
-        ),
-    ),
 }
 
 
-# Pattern di errori tecnici lato provider AI
 TECH_ERROR_PATTERNS: dict[str, str] = {
     "429": "Hai inviato troppe richieste. Riprova tra poco.",
     "resource_exhausted": "Hai inviato troppe richieste. Riprova tra poco.",
@@ -66,11 +50,6 @@ def classify_run_content(content: str) -> tuple[str, MessageStatus]:
     - 'blocked' -> messaggio di un guardrail Agno (jailbreak, PII, moderation)
     - 'error'   -> errore tecnico noto (429/503/500/...)
     - 'ok'      -> non riconosciuto come errore: viene restituito invariato
-
-    Il caller decide se il content è "sospetto" prima di chiamare questa funzione
-    (es. solo dentro un TeamRunError event, oppure su una run salvata che sembra
-    un guardrail). In normale flusso conversazionale NON chiamarla sui content
-    delle run riuscite.
     """
     if not content:
         return GENERIC_ERROR, "error"

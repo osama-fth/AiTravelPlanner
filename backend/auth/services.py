@@ -3,7 +3,7 @@ import bcrypt
 import os
 import json
 import lancedb
-from helpers.db import init_db
+from db.users import init_db
 
 DB_USER_PATH = os.getenv("DB_USER_PATH", "data/user.db")
 VECTOR_DB_PATH = os.getenv("VECTOR_DB_PATH", "data/lancedb")

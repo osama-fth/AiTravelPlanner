@@ -1,17 +1,13 @@
 """
-Safety Guardian Agent — RAG Expert
+Safety Expert Agent — RAG Expert
 ====================================
 Agente specializzato nell'interrogazione di documenti burocratici e sanitari
 tramite architettura RAG (Retrieval-Augmented Generation).
 
 Stack:
-  - Vector DB:  LanceDB (locale, colonnare, zero-copy)
+  - Vector DB:  LanceDB 
   - Embedder:   Gemini Embedder
-  - LLM:        Groq (Llama 3.1) — sintesi del contesto recuperato
-
-Integrazione:
-  - Membro del Team Agno orchestrato dal Coordinator.
-  - Pattern "Fail Fast": eseguito per primo, blocca lo Scout se ci sono criticita'.
+  - LLM:        Groq 
 """
 
 from __future__ import annotations
@@ -48,7 +44,7 @@ if not GROQ_API_KEY:
 
 _db_path = Path(os.getenv(
     "VECTOR_DB_PATH",
-    str(Path(__file__).resolve().parent.parent / "data" / "lancedb")
+    str(Path(__file__).resolve().parents[2] / "data" / "lancedb")
 ))
 _db_path.mkdir(parents=True, exist_ok=True)
 
@@ -91,7 +87,7 @@ search_country_knowledge_instructions = (
 )
 
 # ---------------------------------------------------------------------------
-# Tool
+# TOOL - Search Country Knowledge
 # ---------------------------------------------------------------------------
 @tool(name="search_country_knowledge", show_result=True, instructions=search_country_knowledge_instructions)
 def search_country_knowledge(paese: str, query: str) -> str:
@@ -124,15 +120,12 @@ def search_country_knowledge(paese: str, query: str) -> str:
     return "\n\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Factory
-# ---------------------------------------------------------------------------
 def create_safety_expert() -> Agent:
-    """Crea il Safety Guardian Agent (RAG Expert)."""
-    logger.info("[Safety] Inizializzazione Safety Guardian Agent")
+    """Crea il Safety Expert Agent."""
+    logger.info("[Safety] Inizializzazione Safety Expert Agent")
 
     return Agent(
-        id="safety-guardian",
+        id="safety-expert",
         name=SAFETY_MODEL_ID,
         role="Esperto di sicurezza, visti e condizioni sanitarie per i viaggiatori.",
         model=Groq(id=SAFETY_MODEL_ID, api_key=GROQ_API_KEY),
@@ -146,7 +139,7 @@ def create_safety_expert() -> Agent:
         instructions=[
             (
                 "[CONTEXT]\n"
-                "Sei il Safety Guardian di AiTravelPlanner, membro di un team orchestrato dal Coordinator. "
+                "Sei il Safety Expert Agent di AiTravelPlanner, membro di un team orchestrato dal Coordinator. "
                 "Hai accesso a una knowledge base ufficiale (es. 'Viaggiare Sicuri' della Farnesina) "
                 "tramite il tool `search_country_knowledge`. "
                 "Il tuo interlocutore e' sempre e solo il Coordinator Agent, mai l'utente finale. "

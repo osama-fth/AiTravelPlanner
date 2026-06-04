@@ -3,11 +3,10 @@ Coordinator Agent
 ============================================
 Architettura:
   - Team Agno con TeamMode.coordinate
-  - Leader:  Gemini
-  - Members: Safety Guardian, Scout Agent
-  - Tools:   invia_email() via SMTP Gmail + App Password
+  - Model:  Gemini
+  - Members: Safety Expert, Scout Agent
+  - Tools:   invia_email(), ReasoningTools 
   - Storage: SqliteDb per persistenza sessioni
-  - UI:      Unico responsabile della formattazione Markdown per l'utente finale.
 """
 
 from __future__ import annotations
@@ -23,31 +22,31 @@ from agno.db.sqlite import SqliteDb
 from agno.models.google import Gemini
 from agno.team import Team
 from agno.team.mode import TeamMode
-from agents.guardrails.prompt_injection_it import prompt_injection_guardrail
-from agents.guardrails.pii_it import pii_guardrail
+from ai.guardrails.prompt_injection_it import prompt_injection_guardrail
+from ai.guardrails.pii_it import pii_guardrail
 from agno.tools import tool
 from agno.tools.reasoning import ReasoningTools
 from dotenv import load_dotenv
 
-from agents.scout_agent import create_scout_agent
-from agents.security_expert_agent import create_safety_expert
+from ai.agents.scout_agent import create_scout_agent
+from ai.agents.security_expert_agent import create_safety_expert
 
 load_dotenv()
 
 logger = logging.getLogger("agno-team")
 logger.setLevel(logging.DEBUG)
 
-DB_CONVERSATIONS_PATH  = os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db")
+DB_CONVERSATIONS_PATH = os.getenv("DB_CONVERSATIONS_PATH", "data/conversations.db")
 CACHE_COORDINATOR_PATH = os.getenv("CACHE_COORDINATOR_PATH", "data/cache/coordinator")
-GOOGLE_API_KEY         = os.getenv("GOOGLE_API_KEY")
-COORDINATOR_MODEL_ID   = os.getenv("COORDINATOR_MODEL", "")
-GMAIL_ADDRESS          = os.getenv("GMAIL_ADDRESS")
-GMAIL_APP_PASSWORD     = os.getenv("GMAIL_APP_PASSWORD")
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+COORDINATOR_MODEL_ID = os.getenv("COORDINATOR_MODEL", "")
+GMAIL_ADDRESS = os.getenv("GMAIL_ADDRESS")
+GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD")
 
 agno_storage = SqliteDb(session_table="agent_sessions", db_file=DB_CONVERSATIONS_PATH)
 
 SMTP_HOST = "smtp.gmail.com"
-SMTP_PORT = 465  # SSL
+SMTP_PORT = 465 
 
 EMAIL_HTML_TEMPLATE = """<!DOCTYPE html>
 <html>
@@ -69,6 +68,7 @@ EMAIL_HTML_TEMPLATE = """<!DOCTYPE html>
     <div class="foot"><p>Riepilogo automatico generato dal tuo assistente di viaggio AI.</p></div>
   </div>
 </body></html>"""
+
 
 REASONING_FEW_SHOT = """
 Usa think() prima di ogni delega o decisione strutturale.
@@ -107,7 +107,9 @@ def invia_email(destinatario: str, oggetto: str, corpo: str) -> str:
         return "ERRORE: GMAIL_ADDRESS o GMAIL_APP_PASSWORD mancanti nel .env."
 
     html_content = EMAIL_HTML_TEMPLATE.format(corpo=corpo)
-    testo_plain = corpo.replace("<br>", "\n").replace("<strong>", "").replace("</strong>", "")
+    testo_plain = (
+        corpo.replace("<br>", "\n").replace("<strong>", "").replace("</strong>", "")
+    )
 
     try:
         msg = MIMEMultipart("alternative")
@@ -120,7 +122,9 @@ def invia_email(destinatario: str, oggetto: str, corpo: str) -> str:
             server.sendmail(GMAIL_ADDRESS, destinatario, msg.as_string())
 
         logger.info(f"[Email] Inviata a {destinatario}")
-        return f"Email inviata a {destinatario}. Oggetto: {oggetto}. Controlla anche spam."
+        return (
+            f"Email inviata a {destinatario}. Oggetto: {oggetto}. Controlla anche spam."
+        )
 
     except smtplib.SMTPAuthenticationError as e:
         logger.error(f"[Email] Auth fallita: {e}")
@@ -130,11 +134,8 @@ def invia_email(destinatario: str, oggetto: str, corpo: str) -> str:
         return f"Errore imprevisto durante l'invio: {e}"
 
 
-# ---------------------------------------------------------------------------
-# Factory
-# ---------------------------------------------------------------------------
 def create_coordinator_agent(user_id: int, session_id: str) -> Team:
-    """Crea il Team Leader Agent. Le eccezioni vanno gestite a livello UI."""
+    """Crea il Coordinator Agent."""
     try:
         if not GOOGLE_API_KEY:
             raise ValueError("GOOGLE_API_KEY non trovata nel .env.")
@@ -149,7 +150,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "[CONTEXT]\n"
                 "Sei il Travel Coordinator di AiTravelPlanner, leader di un team multi-agente.\n"
                 "Membri del team:\n"
-                "  - Safety Guardian: interroga la knowledge base ufficiale su visti, salute e sicurezza. "
+                "  - Safety Expert: interroga la knowledge base ufficiale su visti, salute e sicurezza. "
                 "Gli passi solo il nome del paese; e' lui a pianificare e condurre tutte le ricerche necessarie.\n"
                 "  - Scout Agent: recupera dati reali dal web (voli, hotel, meteo, attivita'). "
                 "Non ha memoria tra delegazioni: ogni istruzione deve essere autonoma e completa.\n"
@@ -165,11 +166,11 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "\n"
                 "FASE 0 — SAFETY CHECK (Fail Fast)\n"
                 "Trigger: appena l'utente menziona una destinazione, interrompi qualsiasi altro flusso.\n"
-                "Delega al Safety Guardian passando SOLO il nome del paese "
+                "Delega al Safety Expert passando SOLO il nome del paese "
                 "(se l'utente cita una citta', ricava tu il paese). "
-                "Il Safety Guardian gestira' autonomamente tutte le query necessarie.\n"
+                "Il Safety Expert gestira' autonomamente tutte le query necessarie.\n"
                 "\n"
-                "Ricezione risposta Safety Guardian (sempre in italiano — traducila prima di mostrarla):\n"
+                "Ricezione risposta Safety Expert (sempre in italiano — traducila prima di mostrarla):\n"
                 "- Contiene 'ALLERTA CRITICA': mostrala in '## Avvertenze di Sicurezza', "
                 "chiedi conferma esplicita ('Procedo / Cambio destinazione') nella lingua dell'utente. "
                 "Non procedere senza risposta affermativa. "
@@ -190,8 +191,8 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "FASE 2 — RICERCA VOLI (dopo conferma)\n"
                 "Delega allo Scout: passa i codici IATA di aeroporto (non codici citta'), data andata, "
                 "data ritorno, valuta EUR, ordina per prezzo piu' basso. Solo dati reali.\n"
-                "Lo Scout restituisce due blocchi JSON distinti (VOLI ANDATA / VOLI RITORNO). "
-                "Presentali separatamente all'utente. Termina con: 'Procedo con la ricerca hotel?'\n"
+                "Lo Scout restituisce UN blocco JSON (VOLI A/R) con prezzo totale. "
+                "Presentali in un'unica tabella. Termina con: 'Procedo con la ricerca hotel?'\n"
                 "\n"
                 "FASE 3 — RICERCA HOTEL (dopo conferma)\n"
                 "Delega allo Scout: passa destinazione. "
@@ -223,9 +224,15 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "[STYLE]\n"
                 "- Intestazioni Markdown (##) e liste puntate per organizzare le risposte.\n"
                 "- Sezioni standard: Voli | Hotel | Meteo | Attivita'.\n"
+                "- Sezione Voli: usa SEMPRE una tabella Markdown unica per A/R.\n"
+                "  Colonne minime: Compagnia | Andata | Ritorno  | Prezzo | Scali | Fonte.\n"
                 "- Cifre esatte in grassetto (es. **49,99 EUR**).\n"
                 "- Formato voce: Servizio | Dato | Fonte.\n"
-                "- Niente URL cliccabili. Scrivi solo il nome della fonte (es. 'Fonte: Momondo')."
+                "- Niente URL cliccabili. Scrivi solo il nome della fonte (es. 'Fonte: Momondo').\n"
+                "- Rileva la lingua dal primo messaggio dell'utente e rispondi sempre in quella lingua.\n"
+                "- Adattati immediatamente se l'utente cambia lingua durante la conversazione.\n"
+                "- Tutto cio' che l'utente vede (intestazioni, domande di conferma, messaggi di errore, "
+                "anteprima email) deve essere nella lingua rilevata."
             ),
             (
                 "[TONE]\n"
@@ -238,22 +245,15 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 "e comunicazione nella sua lingua."
             ),
             (
-                "[LANGUAGE — MULTILINGUAL]\n"
-                "1. Rileva la lingua dal primo messaggio dell'utente e rispondi sempre in quella lingua.\n"
-                "2. Adattati immediatamente se l'utente cambia lingua durante la conversazione.\n"
-                "3. Tutto cio' che l'utente vede (intestazioni, domande di conferma, messaggi di errore, "
-                "anteprima email) deve essere nella lingua rilevata.\n"
-                "4. Le istruzioni ai membri del team restano SEMPRE in italiano.\n"
-                "5. Gli output di Safety Guardian e Scout sono in italiano: "
-                "traducili integralmente nella lingua dell'utente prima di mostrarli.\n"
-                "6. Non tradurre nomi propri (hotel, compagnie aeree, attrazioni, fonti)."
-            ),
-            (
                 "[RESPONSE]\n"
                 "- Rispondi sempre nella lingua rilevata dell'utente.\n"
                 "- Mantieni ogni opzione separata e leggibile, senza mescolare risultati.\n"
                 "- Avanza una sola fase alla volta.\n"
-                "- Termina sempre con una domanda di conferma per il passo successivo."
+                "- Termina sempre con una domanda di conferma per il passo successivo.\n"
+                "- Le istruzioni ai membri del team restano SEMPRE in italiano.\n"
+                "- Gli output di Safety Expert e Scout sono in italiano: "
+                "traducili integralmente nella lingua dell'utente prima di mostrarli.\n"
+                "- Non tradurre nomi propri (hotel, compagnie aeree, attrazioni, fonti)."
             ),
         ]
 
@@ -265,7 +265,7 @@ def create_coordinator_agent(user_id: int, session_id: str) -> Team:
                 id=COORDINATOR_MODEL_ID,
                 api_key=GOOGLE_API_KEY,
                 cache_response=True,
-                cache_ttl=3600,
+                cache_ttl=3600, # 1 ora
                 cache_dir=CACHE_COORDINATOR_PATH,
             ),
             members=[safety_expert, scout],

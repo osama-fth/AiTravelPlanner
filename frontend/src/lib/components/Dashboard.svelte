@@ -24,7 +24,6 @@
 			goto('/login');
 			return;
 		}
-		// Inizializza sessione e carica storico
 		storeConversation.newChat(userId);
 		await storeConversation.fetchSessions(userId);
 		titolo = `Ciao ${user.nome}, pianifichiamo un nuovo viaggio!`;
@@ -179,27 +178,29 @@
 					</div>
 				</div>
 
-				<!-- Elimina account -->
-				<button class="danger-toggle" onclick={() => (showDeleteConfirm = !showDeleteConfirm)}>
-					<SettingsIcon />
-					<span>Impostazioni</span>
-				</button>
+				{#if storeLoggedUser.user.ruolo !== 'admin'}
+					<!-- Elimina account -->
+					<button class="danger-toggle" onclick={() => (showDeleteConfirm = !showDeleteConfirm)}>
+						<SettingsIcon />
+						<span>Impostazioni</span>
+					</button>
 
-				{#if showDeleteConfirm}
-					<div class="delete-zone">
-						<p class="danger-label">⚠ Zona Pericolosa</p>
-						<input type="email" bind:value={deleteEmail} placeholder="Conferma email" />
-						{#if deleteError}
-							<p class="delete-error">{deleteError}</p>
-						{/if}
-						<button
-							class="delete-btn"
-							onclick={handleDeleteAccount}
-							style:cursor={storeConversation.loading ? 'not-allowed' : 'pointer'}
-						>
-							Elimina Account
-						</button>
-					</div>
+					{#if showDeleteConfirm}
+						<div class="delete-zone">
+							<p class="danger-label">⚠ Zona Pericolosa</p>
+							<input type="email" bind:value={deleteEmail} placeholder="Conferma email" />
+							{#if deleteError}
+								<p class="delete-error">{deleteError}</p>
+							{/if}
+							<button
+								class="delete-btn"
+								onclick={handleDeleteAccount}
+								style:cursor={storeConversation.loading ? 'not-allowed' : 'pointer'}
+							>
+								Elimina Account
+							</button>
+						</div>
+					{/if}
 				{/if}
 
 				<button
@@ -226,8 +227,8 @@
 		margin: 0;
 		background: #0a0a0f;
 		color: #e8e8f0;
-		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
-			sans-serif;
+		font-family:
+			-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
 	}
 
 	.layout {
@@ -240,7 +241,7 @@
 	.sidebar {
 		width: 280px;
 		min-width: 280px;
-		background: #0a0a0f ;
+		background: #0a0a0f;
 		border-right: 1px solid #1e1e2e;
 		display: flex;
 		flex-direction: column;
@@ -418,7 +419,7 @@
 	}
 
 	.session-btn.active {
-		background: #17172a ;
+		background: #17172a;
 		border-color: #e8d5a340;
 		color: #e8d5a3;
 	}
@@ -623,7 +624,7 @@
 	}
 
 	.delete-btn:hover {
-		background:  #3a0f0f;
+		background: #3a0f0f;
 		border-color: #8a3030;
 	}
 
@@ -658,4 +659,3 @@
 		background: #0a0a0f;
 	}
 </style>
-

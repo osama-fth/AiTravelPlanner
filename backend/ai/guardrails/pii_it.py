@@ -1,6 +1,10 @@
+'''
+    Guardrail detection PII.
+'''
+
 from __future__ import annotations
 
-from typing import Dict, Optional, Pattern
+from typing import Dict, Pattern
 
 import re
 
