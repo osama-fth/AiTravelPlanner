@@ -351,41 +351,6 @@
 		margin: 0 auto;
 	}
 
-	.message-row {
-		display: flex;
-		align-items: flex-start;
-		gap: 0.75rem;
-	}
-
-	.avatar {
-		width: 34px;
-		height: 34px;
-		border-radius: 50%;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		flex-shrink: 0;
-	}
-
-	.assistant-avatar {
-		background: #1e1e2e;
-		border: 1px solid #e8d5a3;
-		color: #e8d5a3;
-		font-size: 1rem;
-	}
-
-	.bubble.assistant.typing {
-		background: #0f0f18;
-		border: 1px solid #2a2a3a;
-		padding: 1rem 1.25rem;
-		border-radius: 16px;
-		border-top-left-radius: 4px;
-		display: flex;
-		align-items: center;
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-		animation: pulse 1.5s ease-in-out infinite;
-	}
-
 	@keyframes bounce {
 		0%,
 		80%,
