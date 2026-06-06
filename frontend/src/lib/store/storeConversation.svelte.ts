@@ -32,7 +32,8 @@ interface ConversationsStore {
 	sendMessage(
 		userId: number,
 		sessionId: string,
-		message: string
+		message: string,
+		msgIndex: number
 	): Promise<SendMessageResult | null>;
 	cancelRun(userId: number, sessionId: string): Promise<boolean>;
 	newChat(userId: number): void;
@@ -100,7 +101,8 @@ export const storeConversation: ConversationsStore = $state({
 	async sendMessage(
 		userId: number,
 		sessionId: string,
-		message: string
+		message: string,
+		msgIndex: number
 	): Promise<SendMessageResult | null> {
 		try {
 			storeConversation.loading = true;
@@ -111,12 +113,52 @@ export const storeConversation: ConversationsStore = $state({
 				body: JSON.stringify({ user_id: userId, session_id: sessionId, message }),
 				signal: storeConversation.abortController.signal
 			});
-			if (response.ok) {
-				const data = await response.json();
+
+			if (response.ok && response.body) {
+				const reader = response.body.getReader();
+				const decoder = new TextDecoder();
+				let fullResponse = '';
+				let fullReasoning = '';
+				let finalStatus = 'ok';
+
+				let buffer = '';
+
+				while (true) {
+					const { value, done } = await reader.read();
+					if (done) break;
+
+					buffer += decoder.decode(value, { stream: true });
+					const lines = buffer.split('\n');
+					buffer = lines.pop() || '';
+
+					for (const line of lines) {
+						if (line.startsWith('data: ')) {
+							const dataStr = line.slice(6);
+							if (dataStr) {
+								try {
+									const data = JSON.parse(dataStr);
+									if (data.type === 'content') {
+										fullResponse += data.value;
+										storeConversation.messages[msgIndex].content = fullResponse;
+									} else if (data.type === 'reasoning') {
+										fullReasoning = data.value;
+										storeConversation.messages[msgIndex].reasoning = fullReasoning;
+									} else if (data.type === 'status') {
+										finalStatus = data.value;
+										storeConversation.messages[msgIndex].status = finalStatus;
+									}
+								} catch (e) {
+									console.error('Error parsing SSE data:', e);
+								}
+							}
+						}
+					}
+				}
+
 				return {
-					response: data.response as string,
-					reasoning: (data.reasoning as string | null | undefined) ?? null,
-					status: (data.status as string | undefined) ?? 'ok'
+					response: fullResponse,
+					reasoning: fullReasoning || null,
+					status: finalStatus
 				};
 			}
 			return null;

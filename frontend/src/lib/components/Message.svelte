@@ -9,14 +9,17 @@
 		content: string;
 		reasoning?: string | null;
 		status?: string | null;
+		loadingText?: string | null;
 	}
 
-	const { role, content, reasoning = null, status = null }: Props = $props();
+	const { role, content, reasoning = null, status = null, loadingText = null }: Props = $props();
 	const hasReasoning = $derived(!!reasoning && reasoning.trim().length > 0);
 	const isSystemMessage = $derived(
 		role === 'assistant' &&
-		!!status &&
-		['error', 'timeout', 'cancelled', 'blocked', 'empty', 'validation', 'exception'].includes(status)
+			!!status &&
+			['error', 'timeout', 'cancelled', 'blocked', 'empty', 'validation', 'exception'].includes(
+				status
+			)
 	);
 
 	const md = new MarkdownIt({
@@ -51,7 +54,14 @@
 
 		<div class="bubble {role}" class:alert={isSystemMessage}>
 			{#if role === 'assistant'}
-				<div class="content markdown">{@html renderContent(content)}</div>
+				{#if loadingText && !content}
+					<span class="typing-text">{loadingText}</span>
+					<span class="dots-1">.</span>
+					<span class="dots-2">.</span>
+					<span class="dots-3">.</span>
+				{:else}
+					<div class="content markdown">{@html renderContent(content)}</div>
+				{/if}
 			{:else}
 				<div class="content">{content}</div>
 			{/if}
@@ -117,8 +127,8 @@
 	.user-avatar {
 		background: #d4c18a 100%;
 		color: #0a0a0f;
-		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
-			sans-serif;
+		font-family:
+			-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
 	}
 
 	.bubble {
@@ -126,8 +136,8 @@
 		border-radius: 16px;
 		line-height: 1.6;
 		font-size: 0.95rem;
-		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
-			sans-serif;
+		font-family:
+			-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
 		word-wrap: break-word;
 	}
 
@@ -170,7 +180,7 @@
 	}
 
 	.bubble.assistant {
-		background:  #0f0f18 100%;
+		background: #0f0f18 100%;
 		border: 1px solid #2a2a3a;
 		color: #d0d0e0;
 		border-top-left-radius: 4px;
@@ -244,8 +254,9 @@
 		background: rgba(0, 0, 0, 0.3);
 		padding: 0.15rem 0.4rem;
 		border-radius: 5px;
-		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
-			'Courier New', monospace;
+		font-family:
+			ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+			monospace;
 		font-size: 0.85em;
 		color: #c8b88a;
 	}
@@ -297,5 +308,48 @@
 		background: rgba(232, 213, 163, 0.05);
 		color: #e8d5a3;
 		font-weight: 700;
+	}
+
+	.typing-text {
+		color: #d0d0e0;
+		font-size: 0.95rem;
+		line-height: 1.5;
+		animation: fadeInOut 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+	}
+
+	@keyframes fadeInOut {
+		0% {
+			opacity: 0.3;
+		}
+		50% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0.8;
+		}
+	}
+
+	.dots-1 {
+		animation: dots-loading 1.2s infinite;
+		animation-delay: 0s;
+	}
+	.dots-2 {
+		animation: dots-loading 1.2s infinite;
+		animation-delay: 0.2s;
+	}
+	.dots-3 {
+		animation: dots-loading 1.2s infinite;
+		animation-delay: 0.4s;
+	}
+
+	@keyframes dots-loading {
+		0%,
+		60%,
+		100% {
+			opacity: 0.3;
+		}
+		30% {
+			opacity: 1;
+		}
 	}
 </style>

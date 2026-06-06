@@ -11,10 +11,12 @@ Logica di persistenza per status:
 
 from __future__ import annotations
 
-import threading
+import json
 import time
+import asyncio
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
 from ai.agents.coordinator_agent import create_coordinator_agent
 from chat.session_summary_manager import CustomSessionSummaryManager
@@ -22,7 +24,6 @@ from chat.models import (
     CancelRunRequest,
     CancelRunResponse,
     ChatRequest,
-    ChatResponse,
 )
 from chat.humanizer import classify_run_content, GENERIC_ERROR
 
@@ -32,118 +33,133 @@ from agno.run.team import TeamRunEvent
 
 router = APIRouter(prefix="/agent")
 
-RUNS_LOCK = threading.Lock()
+RUNS_LOCK = asyncio.Lock()
 ACTIVE_RUNS: dict[str, dict] = {}
 RUN_TIMEOUT_SECONDS = 120
+
+def _sse_event(type_: str, value: str = "") -> str:
+    """Helper for generating SSE events."""
+    return f"data: {json.dumps({'type': type_, 'value': value})}\n\n"
 
 # ---------------------------------------------------------------------------
 # Rotte
 # ---------------------------------------------------------------------------
-@router.post("/chat", response_model=ChatResponse)
-def chat(req: ChatRequest):
+@router.post("/chat")
+async def chat(req: ChatRequest, request: Request):
     # 1. Setup del team
     try:
         team = create_coordinator_agent(user_id=req.user_id, session_id=req.session_id)
     except Exception as exc:
         human, _ = classify_run_content(str(exc))
-        return ChatResponse(response=human, status="error")
+        async def error_stream():
+            yield _sse_event("content", human)
+            yield _sse_event("status", "error")
+        return StreamingResponse(error_stream(), media_type="text/event-stream")
 
-    # 2. Run streaming
-    content_pieces: list[str] = []
-    reasoning: str | None = None
-    run_id: str | None = None
-    timed_out = False
-    cancelled = False
-    error_text: str | None = None
-    started_at = time.monotonic()
+    async def event_generator():
+        content_pieces: list[str] = []
+        reasoning: str | None = None
+        run_id: str | None = None
+        timed_out = False
+        cancelled = False
+        error_text: str | None = None
+        started_at = time.monotonic()
 
-    run_error_event = getattr(TeamRunEvent, "run_error", None)
+        run_error_event = getattr(TeamRunEvent, "run_error", None)
 
-    try:
-        for chunk in team.run(req.message, stream=True, stream_events=True):
+        try:
+            async for chunk in team.arun(req.message, stream=True, stream_events=True):
+                if await request.is_disconnected():
+                    cancelled = True
+                    break
 
-            chunk_run_id = getattr(chunk, "run_id", None)
-            if run_id is None and chunk_run_id:
-                run_id = chunk_run_id
-                with RUNS_LOCK:
-                    ACTIVE_RUNS[req.session_id] = {"run_id": run_id}
+                chunk_run_id = getattr(chunk, "run_id", None)
+                if run_id is None and chunk_run_id:
+                    run_id = chunk_run_id
+                    async with RUNS_LOCK:
+                        ACTIVE_RUNS[req.session_id] = {"run_id": run_id}
 
-            event = getattr(chunk, "event", None)
+                event = getattr(chunk, "event", None)
 
-            if event == TeamRunEvent.run_content:
-                content_pieces.append(getattr(chunk, "content", "") or "")
+                if event == TeamRunEvent.run_content:
+                    val = getattr(chunk, "content", "") or ""
+                    if val:
+                        content_pieces.append(val)
+                        yield _sse_event("content", val)
 
-            elif event in (TeamRunEvent.run_cancelled, RunEvent.run_cancelled):
-                cancelled = True
-                break
+                elif event in (TeamRunEvent.run_cancelled, RunEvent.run_cancelled):
+                    cancelled = True
+                    break
 
-            elif run_error_event is not None and event == run_error_event:
-                error_text = str(
-                    getattr(chunk, "content", "")
-                    or getattr(chunk, "error", "")
-                    or ""
-                )
-                break
+                elif run_error_event is not None and event == run_error_event:
+                    error_text = str(
+                        getattr(chunk, "content", "")
+                        or getattr(chunk, "error", "")
+                        or ""
+                    )
+                    break
 
-            chunk_reasoning = getattr(chunk, "reasoning_content", None)
-            if chunk_reasoning:
-                reasoning = chunk_reasoning
+                chunk_reasoning = getattr(chunk, "reasoning_content", None)
+                if chunk_reasoning:
+                    reasoning = chunk_reasoning
+                    yield _sse_event("reasoning", chunk_reasoning)
 
-            if getattr(chunk, "status", None) == RunStatus.completed:
-                break
+                if getattr(chunk, "status", None) == RunStatus.completed:
+                    break
 
-            if (time.monotonic() - started_at) > RUN_TIMEOUT_SECONDS:
-                timed_out = True
-                break
+                if (time.monotonic() - started_at) > RUN_TIMEOUT_SECONDS:
+                    timed_out = True
+                    break
 
-    except Exception as exc:
-        human, status = classify_run_content(str(exc))
-        return ChatResponse(response=human, status=status)
+        except asyncio.CancelledError:
+            cancelled = True
+        except Exception as exc:
+            human, status = classify_run_content(str(exc))
+            yield _sse_event("content", f"\n\n{human}")
+            yield _sse_event("status", status)
+            return
 
-    finally:
-        with RUNS_LOCK:
-            ACTIVE_RUNS.pop(req.session_id, None)
+        finally:
+            async with RUNS_LOCK:
+                ACTIVE_RUNS.pop(req.session_id, None)
 
-    # 3. Esiti non-OK
-    if cancelled:
-        return ChatResponse(
-            response="Operazione annullata. Se vuoi, puoi riprovare.",
-            status="cancelled",
-        )
+        # 3. Esiti non-OK
+        if cancelled:
+            yield _sse_event("content", "\n\nOperazione annullata. Se vuoi, puoi riprovare.")
+            yield _sse_event("status", "cancelled")
+            return
 
-    if error_text:
-        # Classificazione dell'errore tramite humanizer (es. 429 o guardrail)
-        human, status = classify_run_content(error_text)
-        return ChatResponse(response=human, status=status)
+        if error_text:
+            human, status = classify_run_content(error_text)
+            yield _sse_event("content", f"\n\n{human}")
+            yield _sse_event("status", status)
+            return
 
-    if timed_out:
-        partial = "".join(content_pieces).strip()
-        prefix = f"{partial}\n\n" if partial else ""
-        return ChatResponse(
-            response=(
-                prefix
-                + "La risposta sta impiegando più tempo del previsto. "
-                "Riprova o restringi la richiesta."
-            ),
-            status="timeout",
-        )
+        if timed_out:
+            yield _sse_event("content", "\n\nLa risposta sta impiegando più tempo del previsto. Riprova o restringi la richiesta.")
+            yield _sse_event("status", "timeout")
+            return
 
-    response_text = "".join(content_pieces).strip()
-    if not response_text:
-        return ChatResponse(response=GENERIC_ERROR, status="empty")
+        response_text = "".join(content_pieces).strip()
+        if not response_text:
+            yield _sse_event("content", GENERIC_ERROR)
+            yield _sse_event("status", "empty")
+            return
 
-    # 4. OK: summary+rename ogni tot run in background e ritorno
-    try:
-        CustomSessionSummaryManager().schedule_if_needed(team=team, session_id=req.session_id)
-    except Exception:
-        pass
+        # 4. OK: summary+rename ogni tot run in background e ritorno
+        try:
+            CustomSessionSummaryManager().schedule_if_needed(team=team, session_id=req.session_id)
+        except Exception:
+            pass
 
-    return ChatResponse(response=response_text, reasoning=reasoning, status="ok")
+        yield _sse_event("status", "ok")
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
 @router.post("/cancel", response_model=CancelRunResponse)
-def cancel_run(req: CancelRunRequest):
-    with RUNS_LOCK:
+async def cancel_run(req: CancelRunRequest):
+    async with RUNS_LOCK:
         info = ACTIVE_RUNS.get(req.session_id)
         run_id = info.get("run_id") if info else None
 

@@ -60,15 +60,25 @@
 			titolo = message.length > 60 ? message.slice(0, 57) + '...' : message;
 		}
 
-		const result = await storeConversation.sendMessage(userId, sessionId, message);
+		// Aggiungi subito un messaggio vuoto per l'assistant
+		const msgIndex = storeConversation.messages.length;
+		storeConversation.messages.push({
+			role: 'assistant',
+			content: '',
+			reasoning: null,
+			status: 'ok'
+		});
+
+		const result = await storeConversation.sendMessage(userId, sessionId, message, msgIndex);
 
 		if (result) {
-			storeConversation.messages.push({
-				role: 'assistant',
-				content: result.response,
-				reasoning: result.reasoning ?? null,
-				status: result.status ?? 'ok'
-			});
+			// Il messaggio è stato aggiornato in streaming, aggiorniamo solo i campi finali
+			storeConversation.messages[msgIndex].content = result.response;
+			storeConversation.messages[msgIndex].reasoning = result.reasoning ?? null;
+			storeConversation.messages[msgIndex].status = result.status ?? 'ok';
+		} else {
+			// Rimuoviamo il messaggio vuoto in caso di errore
+			storeConversation.messages.pop();
 		}
 
 		const isPersisted = !!result && PERSISTED_STATUSES.has(result.status ?? '');
@@ -181,26 +191,19 @@
 			</div>
 		{:else}
 			<div class="messages-list">
-				{#each storeConversation.messages as message}
+				{#each storeConversation.messages as message, i}
+					{@const isStreamingThis =
+						storeConversation.loading &&
+						i === storeConversation.messages.length - 1 &&
+						message.role === 'assistant'}
 					<Message
 						role={message.role}
 						content={message.content}
 						reasoning={message.reasoning}
 						status={message.status}
+						loadingText={isStreamingThis ? fraseAttuale : undefined}
 					/>
 				{/each}
-
-				{#if storeConversation.loading}
-					<div class="message-row assistant">
-						<div class="avatar assistant-avatar"><PlaneIcon /></div>
-						<div class="bubble assistant typing">
-							<span class="typing-text">{fraseAttuale}</span>
-							<span class="dots-1">.</span>
-							<span class="dots-2">.</span>
-							<span class="dots-3">.</span>
-						</div>
-					</div>
-				{/if}
 			</div>
 		{/if}
 	</div>
@@ -255,10 +258,9 @@
 		backdrop-filter: blur(12px);
 		background: rgba(10, 10, 15, 0.8);
 		flex-shrink: 0;
-        height: 32px;
-        display: flex;
-        align-items: center;
-        
+		height: 32px;
+		display: flex;
+		align-items: center;
 	}
 
 	.chat-title {
@@ -373,7 +375,7 @@
 	}
 
 	.bubble.assistant.typing {
-		background:  #0f0f18;
+		background: #0f0f18;
 		border: 1px solid #2a2a3a;
 		padding: 1rem 1.25rem;
 		border-radius: 16px;
@@ -381,26 +383,7 @@
 		display: flex;
 		align-items: center;
 		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-        animation: pulse 1.5s ease-in-out infinite;
-	}
-
-	.typing-text {
-		color: #d0d0e0;
-		font-size: 0.95rem;
-		line-height: 1.5;
-		animation: fadeInOut 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-	}
-
-	@keyframes fadeInOut {
-		0% {
-			opacity: 0.3;
-		}
-		50% {
-			opacity: 1;
-		}
-		100% {
-			opacity: 0.8;
-		}
+		animation: pulse 1.5s ease-in-out infinite;
 	}
 
 	@keyframes bounce {
@@ -534,30 +517,15 @@
 		}
 	}
 
-	.dots-1 {
-		animation: dots-loading 1.2s infinite;
-		animation-delay: 0s;
+	@keyframes pulse {
+		0%,
+		100% {
+			opacity: 1;
+			box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+		}
+		50% {
+			opacity: 0.7;
+			box-shadow: 0 4px 20px rgba(232, 213, 163, 0.1);
+		}
 	}
-
-	.dots-2 {
-		animation: dots-loading 1.2s infinite;
-		animation-delay: 0.2s;
-	}
-
-	.dots-3 {
-		animation: dots-loading 1.2s infinite;
-		animation-delay: 0.4s;
-	}
-
-    @keyframes pulse {
-    0%, 100% {
-        opacity: 1;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    }
-    50% {
-        opacity: 0.7;
-        box-shadow: 0 4px 20px rgba(232, 213, 163, 0.1);
-    }
-}
-
 </style>
