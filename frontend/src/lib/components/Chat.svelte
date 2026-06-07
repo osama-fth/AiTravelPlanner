@@ -60,7 +60,6 @@
 			titolo = message.length > 60 ? message.slice(0, 57) + '...' : message;
 		}
 
-		// Aggiungi subito un messaggio vuoto per l'assistant
 		const msgIndex = storeConversation.messages.length;
 		storeConversation.messages.push({
 			role: 'assistant',
@@ -72,12 +71,10 @@
 		const result = await storeConversation.sendMessage(userId, sessionId, message, msgIndex);
 
 		if (result) {
-			// Il messaggio è stato aggiornato in streaming, aggiorniamo solo i campi finali
 			storeConversation.messages[msgIndex].content = result.response;
 			storeConversation.messages[msgIndex].reasoning = result.reasoning ?? null;
 			storeConversation.messages[msgIndex].status = result.status ?? 'ok';
 		} else {
-			// Rimuoviamo il messaggio vuoto in caso di errore
 			storeConversation.messages.pop();
 		}
 

@@ -38,7 +38,7 @@ ACTIVE_RUNS: dict[str, dict] = {}
 RUN_TIMEOUT_SECONDS = 120
 
 def _sse_event(type_: str, value: str = "") -> str:
-    """Helper for generating SSE events."""
+    """Helper per generare eventi SSE."""
     return f"data: {json.dumps({'type': type_, 'value': value})}\n\n"
 
 # ---------------------------------------------------------------------------
@@ -73,11 +73,11 @@ async def chat(req: ChatRequest, request: Request):
                     cancelled = True
                     break
 
-                chunk_run_id = getattr(chunk, "run_id", None)
-                if run_id is None and chunk_run_id:
-                    run_id = chunk_run_id
-                    async with RUNS_LOCK:
-                        ACTIVE_RUNS[req.session_id] = {"run_id": run_id}
+                if run_id is None:
+                    run_id = getattr(chunk, "run_id", None)
+                    if run_id:
+                        async with RUNS_LOCK:
+                            ACTIVE_RUNS[req.session_id] = {"run_id": run_id}
 
                 event = getattr(chunk, "event", None)
 
@@ -102,7 +102,7 @@ async def chat(req: ChatRequest, request: Request):
                 chunk_reasoning = getattr(chunk, "reasoning_content", None)
                 if chunk_reasoning:
                     reasoning = chunk_reasoning
-                    yield _sse_event("reasoning", chunk_reasoning)
+                    yield _sse_event("reasoning", reasoning)
 
                 if getattr(chunk, "status", None) == RunStatus.completed:
                     break

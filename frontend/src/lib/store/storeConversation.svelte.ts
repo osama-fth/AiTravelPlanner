@@ -131,7 +131,7 @@ export const storeConversation: ConversationsStore = $state({
 					const lines = buffer.split('\n');
 					buffer = lines.pop() || '';
 
-					for (const line of lines) {
+                    lines.forEach(line => {
 						if (line.startsWith('data: ')) {
 							const dataStr = line.slice(6);
 							if (dataStr) {
@@ -152,7 +152,7 @@ export const storeConversation: ConversationsStore = $state({
 								}
 							}
 						}
-					}
+					});
 				}
 
 				return {
