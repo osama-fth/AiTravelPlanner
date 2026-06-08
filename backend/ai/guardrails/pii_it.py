@@ -22,7 +22,7 @@ DEFAULT_CUSTOM_PATTERNS: Dict[str, Pattern[str]] = {
 
 def pii_guardrail() -> PIIDetectionGuardrail:
     return PIIDetectionGuardrail(
-        mask_pii=False,
+        mask_pii=True,
         enable_ssn_check=True,
         enable_credit_card_check=True,
         enable_email_check=False,
