@@ -67,7 +67,7 @@ Il framework **Agno** orchestra la cooperazione tra tre agenti distinti.
 
 ## 4. Architettura Software e Vincoli Ingegneristici
 
-Per favorire un'installazione indolore ("Zero-Config") ai fini della valutazione:
+Per favorire un'installazione guidata ai fini della valutazione:
 * **Persistenza:** Le tabelle SQLite (`user.db` per la gestione utenti e `conversations.db` per la cronologia della chat) vengono generate automaticamente.
 * **Dashboard Superadmin:** L'applicazione permette il caricamento dinamico di nuovi PDF dal frontend Svelte. L'upload scatena una pipeline immediata di chunking ed embedding nel Vector DB a runtime.
 

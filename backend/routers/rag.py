@@ -24,7 +24,7 @@ load_dotenv()
 
 router = APIRouter(prefix="/rt_rag")
 
-_current_dir = Path(__file__).resolve().parents[2]
+_current_dir = Path(__file__).resolve().parents[1]
 PDF_DIR = _current_dir / os.getenv("PDF_KNOWLEDGE_BASE_PATH", "knowledge_pdf").strip("/")
 PDF_DIR.mkdir(exist_ok=True)
 

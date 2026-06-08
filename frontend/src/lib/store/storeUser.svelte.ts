@@ -2,7 +2,10 @@ import { browser } from '$app/environment';
 import { baseUrl } from '$lib/constants';
 import type { UserType } from '$lib/types/userType';
 
-type StoredUser = { user: UserType; expiresAt: number };
+type StoredUser = {
+	user: Pick<UserType, 'id_utente' | 'ruolo' | 'nome' | 'cognome' | 'email'>;
+	expiresAt: number;
+};
 
 interface LoggedUserStore {
 	user: UserType;
@@ -15,29 +18,39 @@ interface LoggedUserStore {
 
 let LOGGED_USER_KEY = 'loggedUser';
 
+function sanitizeUser(user: UserType): StoredUser['user'] {
+	return {
+		id_utente: user.id_utente,
+		ruolo: user.ruolo,
+		nome: user.nome,
+		cognome: user.cognome,
+		email: user.email
+	};
+}
+
 function saveUser(user: UserType) {
-  if (!browser) return;
-  const payload: StoredUser = {
-    user,
-    expiresAt: Date.now() + 60 * 60 * 1000 * 2
-  };
-  localStorage.setItem(LOGGED_USER_KEY, JSON.stringify(payload));
+	if (!browser) return;
+	const payload: StoredUser = {
+		user: sanitizeUser(user),
+		expiresAt: Date.now() + 60 * 60 * 1000 * 2
+	};
+	localStorage.setItem(LOGGED_USER_KEY, JSON.stringify(payload));
 }
 
 function readStoredUser(): UserType | null {
-  if (!browser) return null;
-  const raw = localStorage.getItem(LOGGED_USER_KEY);
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as StoredUser;
-    if (Date.now() > parsed.expiresAt) {
-      localStorage.removeItem(LOGGED_USER_KEY);
-      return null;
-    }
-    return parsed.user;
-  } catch {
-    return null;
-  }
+	if (!browser) return null;
+	const raw = localStorage.getItem(LOGGED_USER_KEY);
+	if (!raw) return null;
+	try {
+		const parsed = JSON.parse(raw) as StoredUser;
+		if (Date.now() > parsed.expiresAt) {
+			localStorage.removeItem(LOGGED_USER_KEY);
+			return null;
+		}
+		return parsed.user;
+	} catch {
+		return null;
+	}
 }
 
 function clearUser() {
@@ -50,8 +63,7 @@ export const storeLoggedUser: LoggedUserStore = $state({
 		ruolo: '',
 		nome: '',
 		cognome: '',
-		email: '',
-		password: ''
+		email: ''
 	},
 	async login(email: string, password: string): Promise<boolean> {
 		try {
@@ -77,13 +89,13 @@ export const storeLoggedUser: LoggedUserStore = $state({
 	},
 	async register(user: UserType): Promise<boolean> {
 		try {
-			user.ruolo = 'utente';
+			const payload = { ...user, ruolo: 'utente' };
 			const response = await fetch(baseUrl + '/AiTravelPlanner/auth/register', {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json'
 				},
-				body: JSON.stringify(user)
+				body: JSON.stringify(payload)
 			});
 			return response.ok;
 		} catch (error) {
@@ -105,8 +117,7 @@ export const storeLoggedUser: LoggedUserStore = $state({
 					ruolo: '',
 					nome: '',
 					cognome: '',
-					email: '',
-					password: ''
+					email: ''
 				};
 				clearUser();
 				return true;
@@ -119,7 +130,7 @@ export const storeLoggedUser: LoggedUserStore = $state({
 		}
 	},
 	async logout(): Promise<boolean> {
-		this.user = { ruolo: '', nome: '', cognome: '', email: '', password: '' };
+		this.user = { ruolo: '', nome: '', cognome: '', email: '' };
 		clearUser();
 		return true;
 	}

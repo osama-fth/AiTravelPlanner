@@ -131,7 +131,7 @@ export const storeConversation: ConversationsStore = $state({
 					const lines = buffer.split('\n');
 					buffer = lines.pop() || '';
 
-                    lines.forEach(line => {
+					lines.forEach(line => {
 						if (line.startsWith('data: ')) {
 							const dataStr = line.slice(6);
 							if (dataStr) {
@@ -161,13 +161,22 @@ export const storeConversation: ConversationsStore = $state({
 					status: finalStatus
 				};
 			}
-			return null;
+			const errorText = await response.text().catch(() => 'Errore durante la richiesta.');
+			return {
+				response: errorText || 'Errore durante la richiesta.',
+				reasoning: null,
+				status: 'error'
+			};
 		} catch (error) {
 			if ((error as Error).name === 'AbortError') {
 				return null;
 			}
 			console.error('sendMessage error:', error);
-			return null;
+			return {
+				response: 'Errore di rete o timeout durante l\'invio del messaggio.',
+				reasoning: null,
+				status: 'error'
+			};
 		} finally {
 			storeConversation.loading = false;
 			storeConversation.abortController = null;

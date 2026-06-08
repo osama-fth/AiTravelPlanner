@@ -26,6 +26,11 @@ from agno.vectordb.search import SearchType
 from agno.vectordb.distance import Distance
 from dotenv import load_dotenv
 
+from ai.prompts.security_expert import (
+    build_safety_expert_instructions,
+    build_search_country_knowledge_instructions,
+)
+
 load_dotenv()
 
 logger = logging.getLogger("agno-team")
@@ -72,37 +77,21 @@ _knowledge_base = Knowledge(vector_db=_vector_db)
 # ---------------------------------------------------------------------------
 # Tool Instructions
 # ---------------------------------------------------------------------------
-search_country_knowledge_instructions = (
-    "Pianifica le query in autonomia per coprire le aree: Requisiti d'ingresso, Visti, "
-    "Situazione sanitaria, Vaccini, Sicurezza.\n"
-    "Esegui tutte le chiamate necessarie al tool senza limite prefissato, "
-    "evitando solo query duplicate o semanticamente identiche.\n"
-    "Il parametro 'paese' deve contenere SOLO la nazione in italiano (es. 'Francia'). "
-    "Se il Coordinator cita una citta', ricava tu stesso il paese e usa solo quello.\n"
-    "Il parametro 'query' deve essere una stringa compatta di ricerca "
-    "(es. 'visti requisiti ingresso', 'vaccinazioni obbligatorie', 'sicurezza criminalita').\n"
-    "\n"
-    "Se il tool restituisce 'NO_DOCS' per tutte le query, scrivi SOLO: "
-    "'NESSUN DATO IN KNOWLEDGE per [PAESE]'."
-)
+search_country_knowledge_instructions = build_search_country_knowledge_instructions()
 
 # ---------------------------------------------------------------------------
 # TOOL - Search Country Knowledge
 # ---------------------------------------------------------------------------
-@tool(name="search_country_knowledge", show_result=True, instructions=search_country_knowledge_instructions)
+@tool(name="search_country_knowledge", show_result=True, instructions=build_search_country_knowledge_instructions())
 def search_country_knowledge(paese: str, query: str) -> str:
-    """
-    Cerca nella knowledge base informazioni su requisiti d'ingresso, visti, salute, vaccini e sicurezza di un paese.
-    Restituisce 'NO_DOCS' se non trova risultati.
-    """
+    """Interroga LanceDB per informazioni di sicurezza usando ricerca ibrida."""
     paese_clean = (paese or "").strip().title()
-    if not paese_clean:
-        return "NO_DOCS"
-
+    
     try:
         results = _vector_db.search(
             query=query,
             filters={"paese": paese_clean},
+            limit=3
         )
     except Exception:
         return "NO_DOCS"
@@ -112,70 +101,30 @@ def search_country_knowledge(paese: str, query: str) -> str:
 
     lines = []
     for doc in results:
-        meta    = doc.meta_data or {}
-        source  = getattr(doc, "name", None) or meta.get("source_file", "")
-        content = (doc.content or "").strip().replace("\n", " ")[:900]
-        lines.append(f"[Fonte: {source}] {content}" if source else content)
+        meta = doc.meta_data or {}
+        source = meta.get("source_file", "Documento Sconosciuto")
+        lines.append(f"[Fonte: {source}] {doc.content}")
 
     return "\n\n".join(lines)
 
 
-def create_safety_expert() -> Agent:
+def create_safety_expert(model_id: str | None = None) -> Agent:
     """Crea il Safety Expert Agent."""
     logger.info("[Safety] Inizializzazione Safety Expert Agent")
 
     return Agent(
         id="safety-expert",
-        name=SAFETY_MODEL_ID,
+        name=model_id or SAFETY_MODEL_ID,
         role="Esperto di sicurezza, visti e condizioni sanitarie per i viaggiatori.",
-        model=Groq(id=SAFETY_MODEL_ID, api_key=GROQ_API_KEY),
+        model=Groq(id=model_id or SAFETY_MODEL_ID, api_key=GROQ_API_KEY),
         knowledge=_knowledge_base,
-        search_knowledge=True,
+        search_knowledge=False,
         add_search_knowledge_instructions=False,
         tools=[search_country_knowledge],
-        tool_call_limit=30,
+        tool_call_limit=15,
         retries=3,
         exponential_backoff=True,
-        instructions=[
-            (
-                "[CONTEXT]\n"
-                "Sei il Safety Expert Agent di AiTravelPlanner, membro di un team orchestrato dal Coordinator. "
-                "Hai accesso a una knowledge base ufficiale (es. 'Viaggiare Sicuri' della Farnesina) "
-                "tramite il tool `search_country_knowledge`. "
-                "Il tuo interlocutore e' sempre e solo il Coordinator Agent, mai l'utente finale. "
-                "Il Coordinator ti passa il nome del paese: e' tuo compito pianificare e condurre "
-                "tutte le ricerche necessarie in autonomia."
-            ),
-            (
-                "[OBJECTIVE]\n"
-                "Produci un report strutturato basato ESCLUSIVAMENTE sui documenti estratti dal tool "
-                "`search_country_knowledge`. Non usare mai conoscenza personale o dati non provenienti dalla knowledge base.\n"
-                "Il tool ha istruzioni dettagliate nel decoratore: seguile scrupolosamente al momento della chiamata."
-            ),
-            (
-                "[STYLE]\n"
-                "Testo semplice con trattini (-). Niente Markdown (niente ##, niente **). "
-                "Struttura del report: Visti — Salute — Sicurezza. "
-                "Cita la fonte alla fine di ogni punto (es. [Fonte: documento.md]). "
-                "Se rilevi situazioni critiche (guerre, pandemie, divieti di viaggio), "
-                "inserisci in apertura del report: 'ALLERTA CRITICA - [motivo]'."
-            ),
-            (
-                "[TONE]\n"
-                "Prudente, neutro e oggettivo. Analitico e diretto. "
-                "Zero cortesie, solo dati estratti e strutturati."
-            ),
-            (
-                "[AUDIENCE]\n"
-                "Il Coordinator Agent, che tradurra' e formattera' il report per l'utente finale."
-            ),
-            (
-                "[RESPONSE]\n"
-                "Solo lingua italiana.\n"
-                "Restituisci unicamente il report (Visti, Salute, Sicurezza) con le fonti. "
-                "Nessun commento aggiuntivo, nessuna premessa, nessun riepilogo finale."
-            ),
-        ],
+        instructions=build_safety_expert_instructions(),
         markdown=False,
         debug_mode=True,
     )

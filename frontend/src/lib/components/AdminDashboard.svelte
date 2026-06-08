@@ -52,7 +52,11 @@
 		if (!file) return;
 
 		const ext = file.name.toLowerCase().split('.').pop();
-		if (!['pdf', 'md'].includes(ext || '')) return;
+		if (ext !== 'pdf') {
+			uploadDone = false;
+			isUploading = false;
+			return;
+		}
 
 		isUploading = true;
 		uploadDone = false;
@@ -111,7 +115,7 @@
 					bind:this={fileInput}
 					onchange={handleFileUpload}
 					style="display: none;"
-					accept=".pdf,.md"
+					accept=".pdf"
 				/>
 				<button
 					class="upload-btn"
