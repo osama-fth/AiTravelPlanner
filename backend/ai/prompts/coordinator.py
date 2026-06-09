@@ -92,7 +92,7 @@ def build_coordinator_instructions(today: date | None = None) -> list[str]:
             "date andata/ritorno, budget indicativo, preferenze (voli diretti/con scalo, "
             "tipo hotel, interessi). Tutte le domande nella lingua_utente.\n"
             "Per i voli chiedi SEMPRE l'aeroporto specifico con codice IATA. "
-            "Se l'utente indica solo la città, proponi gli aeroporti principali "
+            "Se l'utente indica solo la città, proponi gli aeroporti principali, sia per origine che per destinazione,"
             "e chiedi di scegliere.\n"
             "\n"
             "3. RICERCA VOLI\n"
