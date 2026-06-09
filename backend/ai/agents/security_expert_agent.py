@@ -26,10 +26,7 @@ from agno.vectordb.search import SearchType
 from agno.vectordb.distance import Distance
 from dotenv import load_dotenv
 
-from ai.prompts.security_expert import (
-    build_safety_expert_instructions,
-    build_search_country_knowledge_instructions,
-)
+from ai.prompts.security_expert import build_safety_expert_instructions
 
 load_dotenv()
 
@@ -74,17 +71,17 @@ _vector_db = LanceDb(
 _knowledge_base = Knowledge(vector_db=_vector_db)
 
 
-# ---------------------------------------------------------------------------
-# Tool Instructions
-# ---------------------------------------------------------------------------
-search_country_knowledge_instructions = build_search_country_knowledge_instructions()
+
 
 # ---------------------------------------------------------------------------
 # TOOL - Search Country Knowledge
 # ---------------------------------------------------------------------------
-@tool(name="search_country_knowledge", show_result=True, instructions=build_search_country_knowledge_instructions())
+@tool(name="search_country_knowledge", show_result=True)
 def search_country_knowledge(paese: str, query: str) -> str:
-    """Interroga LanceDB per informazioni di sicurezza usando ricerca ibrida."""
+    """Interroga LanceDB per informazioni di sicurezza usando ricerca ibrida.
+    Regole: usa SOLO query dense di parole chiave (es. 'sicurezza criminalità avvertenze',
+    'visto passaporto dogana', 'vaccinazioni sanità ospedali').
+    NON fare domande in linguaggio naturale. Il parametro 'paese': solo nome nazione in italiano."""
     paese_clean = (paese or "").strip().title()
     
     try:

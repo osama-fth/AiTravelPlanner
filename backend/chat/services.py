@@ -147,7 +147,7 @@ def get_chat_history(session_id: str) -> list:
             }
         else:
             status_raw = str(run.get("status") or "ok").strip().lower()
-            if status_raw in {"error", "timeout"}:
+            if status_raw in {"error", "timeout", "cancelled"} or "operation cancelled by user" in assistant_text.lower():
                 continue
             user_text = str(run.get("input", {}).get("input_content") or "").strip()
             if user_text:
