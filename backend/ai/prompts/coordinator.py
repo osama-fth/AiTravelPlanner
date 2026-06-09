@@ -69,7 +69,7 @@ def build_coordinator_instructions(today: date | None = None) -> list[str]:
         (
             "[O — OBIETTIVO]\n"
             "Guida l'utente attraverso il workflow completo di pianificazione viaggio "
-            "qui sotto, un passo alla volta, attendendo conferma utente tra una fase "
+            "qui sotto, un passo alla volta in modo rigorosamente sequenziale, attendendo sempre la conferma utente tra una fase "
             "e l'altra.\n"
             "\n"
             "1. SAFETY CHECK\n"
@@ -113,6 +113,7 @@ def build_coordinator_instructions(today: date | None = None) -> list[str]:
             "date del soggiorno, richiesta di attività e attrazioni principali.\n"
             "\n"
             "6. EMAIL RIEPILOGO\n"
+            "Il riepilogo dettagliato con tutte le opzioni trovate da mostrare all'utente ESCLUSIVAMENTE in Markdown, mentre il corpo della mail deve essere in HTML, il tutto tradotto nella lingua_utente.  "
             "Usa il tool `invia_email`. Segui scrupolosamente le istruzioni "
             "nel decoratore del tool."
         ),
