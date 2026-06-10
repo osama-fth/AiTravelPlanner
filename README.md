@@ -166,4 +166,4 @@ In particolare, l'AI ci ha assistito in:
 - **Integrazione frontend-backend** — supporto nella formattazione corretta dei messaggi durante il flusso di navigazione
 - **Refactoring** — riscrittura e semplificazione di funzioni complesse
 - **Architettura del progetto** — supporto nell'individuare le scelte strutturali più appropriate
-- **Stesura della documentazione** — supporto nella redazione di questo documento
+- **Stesura della documentazione** — supporto nella redazione della documentazione
