@@ -125,8 +125,8 @@ async def chat(req: ChatRequest, request: Request):
 
         # 3. Esiti non-OK
         if cancelled:
-            yield _sse_event("content", "\n\nOperazione annullata. Se vuoi, puoi riprovare.")
-            yield _sse_event("status", "cancelled")
+            yield _sse_event("content", "\n\nOperazione annullata dall'utente. Se vuoi, puoi riprovare.")
+            yield _sse_event("status", "error")
             return
 
         if error_text:

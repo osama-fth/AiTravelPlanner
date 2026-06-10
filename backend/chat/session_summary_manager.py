@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class CustomSessionSummaryManager:
-    every_n_runs: int = 5
+    every_n_runs: int = 8
 
     def schedule_if_needed(self, team: Team, session_id: Optional[str]) -> None:
         if not session_id or self.every_n_runs <= 0:
@@ -28,7 +28,7 @@ class CustomSessionSummaryManager:
         if session is None or not session.runs:
             return
 
-        if len(session.runs) % self.every_n_runs != 0 and len(session.runs) != 2:
+        if len(session.runs) % self.every_n_runs != 0 and len(session.runs) != 2 and len(session.runs) != 3:
             return
 
         # Schedula il background task senza bloccare

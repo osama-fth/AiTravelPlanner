@@ -255,7 +255,7 @@
 		backdrop-filter: blur(12px);
 		background: rgba(10, 10, 15, 0.8);
 		flex-shrink: 0;
-		height: 32px;
+		height: 60px;
 		display: flex;
 		align-items: center;
 	}
