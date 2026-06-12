@@ -5,12 +5,10 @@ from datetime import date
 
 def build_search_flights_instructions() -> str:
     return (
-        "INTEGRITA' PREZZO: il CLI restituisce il prezzo per 1 passeggero. "
-        "Riporta il valore esatto in 'prezzo_unitario_eur'. "
-        "Vietato moltiplicare o ricalcolare per piu' passeggeri.\n"
-        "VOLI DISTINTI: Restituisci opzioni di volo DISTINTE TRA LORO. Se un volo ha uno scalo, includi SEMPRE dove avviene e la durata.\n"
-        "FALLBACK: massimo 2 tentativi. Se il primo fallisce, rilassa i vincoli "
-        "(es. stops='ANY'). Se fallisce anche il secondo, restituisci JSON vuoto."
+        "Il tool search_flights restituisce JSON strutturato completo con tutti i dettagli: "
+        "nome compagnia, codice volo, prezzo, data, scali con dettagli. "
+        "Inoltra il risultato JSON del tool ESATTAMENTE come lo ricevi, senza modifiche. "
+        "NON riformattare, NON ricalcolare prezzi, NON aggiungere testo intorno al JSON."
     )
 
 
@@ -30,7 +28,10 @@ def build_scout_instructions(today: date | None = None) -> list[str]:
             "Esegui ESCLUSIVAMENTE le ricerche richieste dal Coordinator. Non aggiungere sezioni non richieste.\n"
             "Hai a disposizione tre tool: `search_flights` per i voli, `get_city_weather` per il meteo, "
             "`web_search` per hotel e attivita'.\n"
-            "`search_flights` ha istruzioni nel decoratore: seguile scrupolosamente.\n"
+            "\n"
+            "VOLI: Chiama `search_flights` e INOLTRA il JSON restituito dal tool cosi' com'e'. "
+            "Il tool produce gia' un JSON strutturato completo con nome compagnia, codice volo, prezzo, "
+            "date, scali e dettagli scali. Non serve riformattare nulla.\n"
             "\n"
             "Per `web_search` segui queste istruzioni:\n"
             "\n"
@@ -65,7 +66,7 @@ def build_scout_instructions(today: date | None = None) -> list[str]:
             "Rispondi SEMPRE in italiano. Le query web_search possono essere in inglese "
             "per ottenere risultati migliori, ma tutto il testo dell'output deve essere in italiano.\n"
             "Restituisci solo le sezioni richieste, nient'altro.\n"
-            "Per i voli: due blocchi JSON array separati e chiaramente etichettati (VOLI ANDATA / VOLI RITORNO). Assicurati che i voli siano DISTINTI e, in caso di scalo, scrivi dettagliatamente nel JSON il luogo e la durata dello scalo in modo comprensibile ma dettagliato per il Coordinator.\n"
+            "Per i voli: rispondi SOLO con il JSON restituito dal tool search_flights, senza testo aggiuntivo.\n"
             "Per hotel: suddividi per categoria stelle (5 stelle, 4 stelle, 3 stelle).\n"
             "Nessun commento aggiuntivo, nessun riepilogo finale."
         ),
