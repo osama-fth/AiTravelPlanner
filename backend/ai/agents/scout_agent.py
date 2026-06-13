@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import os
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 import requests
 from agno.agent import Agent
@@ -78,7 +78,7 @@ _CABIN_MAP: dict[str, SeatType] = {
     "FIRST":            SeatType.FIRST,
 }
 
-_MAX_OPTIONS = 5
+_MAX_OPTIONS = 10
 
 
 # ===========================================================================
@@ -86,10 +86,12 @@ _MAX_OPTIONS = 5
 # ===========================================================================
 @tool(name="get_city_weather", show_result=True)
 def get_city_weather(city: str, start_date: str, end_date: str) -> str:
-    """Restituisce previsioni meteo reali o medie climatiche storiche per una citta'.
+    """Restituisce previsioni meteo per una citta', combinando previsioni reali (entro 16 giorni)
+    e medie climatiche storiche (oltre 16 giorni). Se il range copre entrambi i periodi,
+    il tool unisce automaticamente i risultati con campo 'tipologia' per ogni giorno.
     Parametro city in inglese, formato 'City Name, Country' (es. 'Rome, Italy').
     start_date e end_date in formato YYYY-MM-DD.
-    Se il tool fallisce o non ci sono risultati, informa che non sei riuscito a trovare le previsioni meteo (NON usare web_search come fallback)."""
+    Se il tool fallisce, informa che le previsioni meteo risultano indisponibili."""
     try:
         start_dt = date.fromisoformat(start_date)
         end_dt   = date.fromisoformat(end_date)
@@ -116,60 +118,69 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
     lat, lon = loc["latitude"], loc["longitude"]
     tz = loc.get("timezone", "UTC")
     city_name = loc.get("name", city)
-    use_climate = (start_dt - date.today()).days > MAX_FORECAST_DAYS
+    # ── Calcolo cutoff: ultimo giorno coperto dalla forecast API ─────────
+    forecast_cutoff = date.today() + timedelta(days=MAX_FORECAST_DAYS)
 
-    # ── Climate (modelli climatici) ───────────────────────────────────────
-    if use_climate:
+    # Determina quali date rientrano nella forecast e quali nella climate
+    forecast_end = min(end_dt, forecast_cutoff)
+    climate_start = forecast_cutoff + timedelta(days=1)
+
+    need_forecast = start_dt <= forecast_cutoff
+    need_climate = end_dt > forecast_cutoff
+
+    giorni: list[dict] = []
+
+    # ── Forecast (previsioni reali) ───────────────────────────────────────
+    if need_forecast:
+        try:
+            wx = requests.get(FORECAST_API, params={
+                "latitude": lat, "longitude": lon,
+                "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
+                "start_date": start_date,
+                "end_date": forecast_end.isoformat(),
+                "timezone": tz,
+            }, timeout=10).json()
+            daily = wx.get("daily", {})
+            if daily.get("time"):
+                for i in range(len(daily["time"])):
+                    giorni.append({
+                        "data": daily["time"][i],
+                        "temp_max_c": daily["temperature_2m_max"][i],
+                        "temp_min_c": daily["temperature_2m_min"][i],
+                        "precipitazione_mm": daily["precipitation_sum"][i],
+                        "tipologia": "Previsione reale",
+                    })
+        except Exception as exc:
+            logger.warning(f"[Meteo] Forecast fallito: {exc}")
+
+    # ── Climate (medie climatiche storiche) ───────────────────────────────
+    if need_climate:
+        climate_start_str = max(climate_start, start_dt).isoformat()
         try:
             resp = requests.get(CLIMATE_API, params={
                 "latitude": lat, "longitude": lon,
-                "start_date": start_date, "end_date": end_date,
+                "start_date": climate_start_str,
+                "end_date": end_date,
                 "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
                 "timezone": tz, "models": "EC_Earth3P_HR",
             }, timeout=10).json().get("daily", {})
-
-            if not resp.get("time"):
-                return json.dumps({"error": True, "message": "Dati climatici non disponibili."})
-
-            giorni = [
-                {
-                    "data": resp["time"][i],
-                    "temp_max_c": resp["temperature_2m_max"][i],
-                    "temp_min_c": resp["temperature_2m_min"][i],
-                    "precipitazione_mm": resp["precipitation_sum"][i],
-                    "descrizione": "Media climatica",
-                }
-                for i in range(len(resp["time"]))
-            ]
-            return json.dumps({"citta": city_name, "tipo": "medie_climatiche", "giorni": giorni})
-
+            if resp.get("time"):
+                for i in range(len(resp["time"])):
+                    giorni.append({
+                        "data": resp["time"][i],
+                        "temp_max_c": resp["temperature_2m_max"][i],
+                        "temp_min_c": resp["temperature_2m_min"][i],
+                        "precipitazione_mm": resp["precipitation_sum"][i],
+                        "tipologia": "Media climatica storica",
+                    })
         except Exception as exc:
-            return json.dumps({"error": True, "message": f"Dati climatici non disponibili: {exc}"})
+            logger.warning(f"[Meteo] Climate fallito: {exc}")
 
-    # ── Forecast (previsioni reali) ───────────────────────────────────────
-    try:
-        wx = requests.get(FORECAST_API, params={
-            "latitude": lat, "longitude": lon,
-            "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
-            "start_date": start_date, "end_date": end_date, "timezone": tz,
-        }, timeout=10).json()
-    except Exception as exc:
-        return json.dumps({"error": True, "message": f"Previsioni non disponibili: {exc}"})
+    if not giorni:
+        return json.dumps({"error": True, "message": "Dati meteo non disponibili per le date richieste."})
 
-    daily = wx.get("daily", {})
-    if not daily.get("time"):
-        return json.dumps({"error": True, "message": "Nessuna previsione per le date richieste."})
-
-    giorni = [
-        {
-            "data": daily["time"][i],
-            "temp_max_c": daily["temperature_2m_max"][i],
-            "temp_min_c": daily["temperature_2m_min"][i],
-            "precipitazione_mm": daily["precipitation_sum"][i],
-        }
-        for i in range(len(daily["time"]))
-    ]
-    return json.dumps({"citta": city_name, "tipo": "previsioni", "giorni": giorni})
+    giorni.sort(key=lambda g: g["data"])
+    return json.dumps({"citta": city_name, "giorni": giorni})
 
 
 # ===========================================================================

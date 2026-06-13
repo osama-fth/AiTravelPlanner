@@ -102,7 +102,7 @@ def build_scout_instructions(today: date | None = None) -> list[str]:
             "Il Coordinator Agent. Riceve dati grezzi strutturati conformi allo schema ScoutResponse "
             "e li formatta per l'utente finale."
         ),
-        # ── R — RESPONSE + REMINDER (recency bias) ──────────────────────
+        # ── R — RESPONSE ──────────────────────
         (
             "[RESPONSE]\n"
             "Rispondi sempre in italiano. Le query web_search possono essere in inglese "
