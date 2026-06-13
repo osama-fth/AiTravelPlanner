@@ -26,7 +26,7 @@ from agno.vectordb.search import SearchType
 from agno.vectordb.distance import Distance
 from dotenv import load_dotenv
 
-from ai.prompts.security_expert import build_safety_expert_instructions
+from ai.prompts.security_expert_prompt import build_safety_expert_instructions
 
 load_dotenv()
 

@@ -36,7 +36,7 @@ from fli.models import (
 from fli.models.airline import AIRLINE_NAMES
 from fli.search import SearchFlights
 
-from ai.prompts.scout import (
+from ai.prompts.scout_prompt import (
     build_scout_instructions,
     build_search_flights_instructions,
 )

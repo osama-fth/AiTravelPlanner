@@ -29,7 +29,7 @@ from dotenv import load_dotenv
 
 from ai.agents.scout_agent import create_scout_agent
 from ai.agents.security_expert_agent import create_safety_expert
-from ai.prompts.coordinator import (
+from ai.prompts.coordinator_prompt import (
     COORDINATOR_REASONING_FEW_SHOT,
     build_coordinator_instructions,
     build_invia_email_instructions,
