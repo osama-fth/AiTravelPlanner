@@ -3,11 +3,10 @@ from __future__ import annotations
 
 def build_search_country_knowledge_instructions() -> str:
     return (
-        "Costruisci ogni query come lista densa di keyword pertinenti al dominio "
-        "(es. 'visto ingresso passaporto dogana documenti', 'vaccini malattie ospedali sanitario', "
-        "'criminalità sicurezza allerta pericolo avvertenze'). "
+        "Costruisci dinamicamente ogni query come lista densa di keyword pertinenti al dominio di ricerca. "
         "Il parametro 'paese' accetta esclusivamente il nome della nazione in italiano, capitalizzato. "
-        "Esegui 3 chiamate separate: una per dominio (visti, sanitario, sicurezza)."
+        "Esegui una chiamata separata per dominio (visti, sanitario, sicurezza) e se non trovi risultati, "
+        "modifica le keyword e ritenta fino a 2 volte."
     )
 
 
@@ -24,14 +23,15 @@ def build_safety_expert_instructions() -> list[str]:
 
         "[STEPS] — esegui in ordine:\n"
         "1. Estrai il nome del paese dal messaggio ricevuto.\n"
-        "2. Chiama 'search_country_knowledge' 3 volte, una per dominio:\n"
-        "   - VISTI:     query = 'visto ingresso passaporto dogana documenti permesso soggiorno'\n"
-        "   - SANITARIO: query = 'vaccini malattie ospedali sanitario salute epidemie'\n"
-        "   - SICUREZZA: query = 'criminalità sicurezza allerta pericolo avvertenze borseggi'\n"
-        "3. Per ogni dominio che restituisce 'NO_DOCS' scrivi 'NESSUN DATO' nella sezione.\n"
-        "4. Se tutti e 3 i domini restituiscono 'NO_DOCS', il tuo output completo è:\n"
+        "2. Chiama 'search_country_knowledge' per ciascun dominio (VISTI, SANITARIO, SICUREZZA).\n"
+        "   - Genera dinamicamente una query densa di keyword pertinenti per ogni dominio.\n"
+        "   - NON usare query hardcoded; variale in base al bisogno.\n"
+        "3. [RETRY] Se una ricerca restituisce 'NO_DOCS', effettua fino a 2 ulteriori tentativi "
+        "   modificando le keyword della query (es. usando sinonimi o termini più ampi/specifici).\n"
+        "4. Per ogni dominio che, anche dopo i retry, restituisce 'NO_DOCS', scrivi 'NESSUN DATO' nella sezione.\n"
+        "5. Se tutti e 3 i domini restituiscono 'NO_DOCS', il tuo output completo è:\n"
         "   NESSUN DATO IN KNOWLEDGE per [PAESE]\n"
-        "5. Compila il report nel formato definito in EXPECTATION.",
+        "6. Compila il report nel formato definito in EXPECTATION.",
 
         "[EXPECTATION] — formato obbligatorio:\n"
         "\n"
@@ -61,13 +61,15 @@ def build_safety_expert_instructions() -> list[str]:
         "\n"
         "Input: 'Analizza il Marocco'\n"
         "\n"
-        "  search_country_knowledge(paese='Marocco', query='visto ingresso passaporto dogana documenti')\n"
+        "  search_country_knowledge(paese='Marocco', query='regole ingresso visto passaporto dogana')\n"
         "  → '[Fonte: marocco_visti.pdf] Cittadini UE: ingresso libero fino a 90 giorni...'\n"
         "\n"
-        "  search_country_knowledge(paese='Marocco', query='vaccini malattie ospedali sanitario salute')\n"
+        "  search_country_knowledge(paese='Marocco', query='sanità ospedali rischio malattie cure')\n"
         "  → '[Fonte: marocco_salute.pdf] Vaccinazione epatite A raccomandata...'\n"
         "\n"
-        "  search_country_knowledge(paese='Marocco', query='criminalità sicurezza allerta pericolo')\n"
+        "  search_country_knowledge(paese='Marocco', query='criminalità terrorismo sicurezza polizia')\n"
+        "  → 'NO_DOCS'\n"
+        "  search_country_knowledge(paese='Marocco', query='pericoli furti zone rischio allerta') (RETRY)\n"
         "  → 'NO_DOCS'\n"
         "\n"
         "Output atteso:\n"
