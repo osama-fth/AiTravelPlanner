@@ -23,7 +23,7 @@ from typing import Optional
 
 import pymupdf4llm
 from agno.knowledge import Knowledge
-from agno.knowledge.chunking.fixed import FixedSizeChunking
+from agno.knowledge.chunking.markdown import MarkdownChunking
 from agno.knowledge.reader.markdown_reader import MarkdownReader
 from ai.agents.security_expert_agent import _knowledge_base, _vector_db
 from dotenv import load_dotenv
@@ -33,8 +33,8 @@ load_dotenv()
 logger = logging.getLogger("agno-team")
 logger.setLevel(logging.DEBUG)
 
-CHUNK_SIZE = 800
-CHUNK_OVERLAP = 100
+CHUNK_SIZE = 1200
+CHUNK_OVERLAP = 200
 
 _BASE_DIR = Path(__file__).resolve().parent.parent
 _KNOWLEDGE_DIR = _BASE_DIR / os.getenv("KNOWLEDGE_BASE_PATH", "knowledge").strip("/")
@@ -56,7 +56,8 @@ _KEEP_SECTIONS = (
     "situazione sanitaria",
     "strutture sanitarie",
     "malattie presenti",
-    "vaccinazioni"
+    "vaccinazioni",
+    "avvertenze"
 )
 
 _DROP_SECTIONS = (
@@ -65,12 +66,13 @@ _DROP_SECTIONS = (
     "informazioni generali",
     "ambasciata",
     "consolati",
+    "moneta",
     "informazioni utili",
     "in italia",
     "indicazioni per operatori",
     "informazioni per le aziende",
     "formalità doganali",
-    "mobilità",
+    "mobilita",
     "trasporti"
 )
 
@@ -87,7 +89,7 @@ def _clean_markdown_for_rag(text: str) -> str:
     for line in lines:
         stripped = line.strip()
         
-        is_markdown_header = stripped.startswith("#")
+        is_markdown_header = stripped.startswith("#") or stripped.startswith("##")
         is_bold_header = stripped.startswith("**") and stripped.endswith("**") and len(stripped) < 100
 
         if is_markdown_header or is_bold_header:
@@ -167,7 +169,7 @@ def process_and_embed_document(
     # --- Blocco 3: chunking ed embedding ---
     try:
         metadata = {"paese": paese, "fonte": "Viaggiare Sicuri", "source_file": md_path.name}
-        chunker = FixedSizeChunking(chunk_size=CHUNK_SIZE, overlap=CHUNK_OVERLAP)
+        chunker = MarkdownChunking(chunk_size=CHUNK_SIZE, overlap=CHUNK_OVERLAP, split_on_headings=True)
         reader = MarkdownReader(chunking_strategy=chunker, chunk=True)
 
         knowledge_base.insert(path=str(md_path), metadata=metadata, reader=reader)
