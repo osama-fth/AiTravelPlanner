@@ -395,7 +395,7 @@ def create_scout_agent(model_id: str | None = None) -> Agent:
             get_city_weather,
         ],
         instructions=build_scout_instructions(),
-        response_model=ScoutResponse,
+        output_schema=ScoutResponse,
         markdown=False,
         tool_choice="auto",
         tool_call_limit=30,
