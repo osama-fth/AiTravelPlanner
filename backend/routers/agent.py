@@ -35,7 +35,7 @@ router = APIRouter(prefix="/agent")
 
 RUNS_LOCK = asyncio.Lock()
 ACTIVE_RUNS: dict[str, dict] = {}
-RUN_TIMEOUT_SECONDS = 120
+RUN_TIMEOUT_SECONDS = 150
 
 def _sse_event(type_: str, value: str = "") -> str:
     """Helper per generare eventi SSE."""

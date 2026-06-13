@@ -4,7 +4,7 @@ Document Processor con Controlli di Idempotenza
 
 Modulo per l'elaborazione di documenti PDF:
 1. Conversione PDF → Markdown (con pulizia sezioni)
-2. Chunking fisso ed embedding in LanceDB
+2. Chunking ed embedding in LanceDB
 
 Idempotenza:
   - File System: salta conversione se .md esiste già

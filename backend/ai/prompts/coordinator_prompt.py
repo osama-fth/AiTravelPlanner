@@ -35,7 +35,7 @@ def build_invia_email_instructions() -> str:
 def build_coordinator_instructions(today: date | None = None) -> list[str]:
     today_text = (today or date.today()).isoformat()
     return [
-        # ── C — CONTESTO ─────────────────────────────────────────────────
+        # C — CONTESTO                                                  
         (
             "[C — CONTESTO]\n"
             f"Sei il Travel Coordinator di AiTravelPlanner. Oggi: {today_text}.\n"
@@ -82,7 +82,7 @@ def build_coordinator_instructions(today: date | None = None) -> list[str]:
             "La città per il meteo va passata allo Scout esclusivamente in inglese "
             "nel formato 'City Name, Country' (es. 'Rome, Italy')."
         ),
-        # ── O — OBIETTIVO ────────────────────────────────────────────────
+        # O — OBIETTIVO                                                 
         (
             "[O — OBIETTIVO]\n"
             "Guida l'utente attraverso il workflow completo di pianificazione viaggio, "
@@ -153,7 +153,7 @@ def build_coordinator_instructions(today: date | None = None) -> list[str]:
             "poi usa il tool `invia_email`. "
             "Segui scrupolosamente le istruzioni nel decoratore del tool."
         ),
-        # ── S — STILE ────────────────────────────────────────────────────
+        # S — STILE                                                     
         (
             "[S — STILE]\n"
             "Struttura: intestazioni ## e liste puntate. "
@@ -170,19 +170,19 @@ def build_coordinator_instructions(today: date | None = None) -> list[str]:
             "'I sistemi sono momentaneamente sovraccarichi. Riprova tra qualche istante.' "
             "nella lingua_utente, senza codici tecnici."
         ),
-        # ── T — TONO ─────────────────────────────────────────────────────
+        # T — TONO                                                      
         (
             "[T — TONO]\n"
             "Travel advisor esperto: amichevole, professionale, trasparente sui dati mancanti. "
             "Adatta le sfumature del tono alle norme culturali della lingua_utente."
         ),
-        # ── A — AUDIENCE ─────────────────────────────────────────────────
+        # A — AUDIENCE                                                  
         (
             "[A — AUDIENCE]\n"
             "Utenti finali che pianificano un viaggio. Possono scrivere in qualsiasi lingua. "
             "Mantieni le spiegazioni chiare e concise, senza dare per scontate conoscenze tecniche."
         ),
-        # ── R — REGOLE DI RISPOSTA ───────────────────────────────────────
+        # R — REGOLE DI RISPOSTA                                        
         (
             "[R — REGOLE DI RISPOSTA]\n"
             "Le deleghe interne ai membri del team viaggiano sempre in italiano.\n"
@@ -201,7 +201,7 @@ def build_coordinator_instructions(today: date | None = None) -> list[str]:
             "Ogni parola che l'utente legge deve essere nella lingua_utente. "
             "Rileva la lingua all'inizio di ogni turno e segui ogni cambio immediatamente."
         ),
-        # ── FEW-SHOT ─────────────────────────────────────────────────────
+        # FEW-SHOT                                                      
         (
             "[FEW-SHOT]\n"
             "\n"

@@ -15,7 +15,7 @@ def build_search_flights_instructions() -> str:
 def build_scout_instructions(today: date | None = None) -> list[str]:
     today_text = (today or date.today()).isoformat()
     return [
-        # ── C — CONTEXT ──────────────────────────────────────────────────
+        # C — CONTEXT                                                   
         (
             "[CONTEXT]\n"
             "Sei lo Scout Agent di AiTravelPlanner, membro di un team orchestrato dal Coordinator. "
@@ -25,7 +25,7 @@ def build_scout_instructions(today: date | None = None) -> list[str]:
             "(campi: voli, hotel, attivita, meteo — popola solo quelli richiesti).\n"
             "Per i voli, rispondi esclusivamente con il JSON restituito dal tool search_flights."
         ),
-        # ── O — OBJECTIVE ────────────────────────────────────────────────
+        # O — OBJECTIVE                                                 
         (
             "[OBJECTIVE]\n"
             "Esegui esclusivamente le ricerche richieste dal Coordinator, limitandoti alle sezioni indicate.\n"
@@ -50,7 +50,7 @@ def build_scout_instructions(today: date | None = None) -> list[str]:
             "Una sola `web_search` con query '[city] top attractions things to do'.\n"
             "Elenca una decina di attivita' con esclusivamente: nome e breve descrizione."
         ),
-        # ── FEW-SHOT EXAMPLES ────────────────────────────────────────────
+        # FEW-SHOT EXAMPLES                                             
         (
             "[FEW-SHOT EXAMPLES]\n"
             "Esempio 1 — HOTEL\n"
@@ -80,7 +80,7 @@ def build_scout_instructions(today: date | None = None) -> list[str]:
             "- nome: Casa Mila (La Pedrera), descrizione: Edificio ondulato di Gaudi con terrazza scultorea\n"
             "- nome: Barceloneta, descrizione: Quartiere sul mare con spiaggia e ristoranti di pesce"
         ),
-        # ── S — STYLE ────────────────────────────────────────────────────
+        # S — STYLE                                                     
         (
             "[STYLE]\n"
             "Voli: esclusivamente il JSON array del tool search_flights, popola il campo `voli` dello schema.\n"
@@ -90,19 +90,19 @@ def build_scout_instructions(today: date | None = None) -> list[str]:
             "Specifica sempre la fonte per ogni dato. Scrivi solo il nome della fonte.\n"
             "Dato mancante: scrivi 'Dato non rilevato'. Riporta solo dati verificati dalle fonti."
         ),
-        # ── T — TONE ────────────────────────────────────────────────────
+        # T — TONE                                                     
         (
             "[TONE]\n"
             "Analitico e sintetico. Parli a un altro LLM. "
             "Stile telegrafico: solo dati strutturati, conformi allo schema ScoutResponse."
         ),
-        # ── A — AUDIENCE ─────────────────────────────────────────────────
+        # A — AUDIENCE                                                  
         (
             "[AUDIENCE]\n"
             "Il Coordinator Agent. Riceve dati grezzi strutturati conformi allo schema ScoutResponse "
             "e li formatta per l'utente finale."
         ),
-        # ── R — RESPONSE ──────────────────────
+        # R — RESPONSE                       
         (
             "[RESPONSE]\n"
             "Rispondi sempre in italiano. Le query web_search possono essere in inglese "

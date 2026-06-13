@@ -118,7 +118,7 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
     lat, lon = loc["latitude"], loc["longitude"]
     tz = loc.get("timezone", "UTC")
     city_name = loc.get("name", city)
-    # ── Calcolo cutoff: ultimo giorno coperto dalla forecast API ─────────
+    # Calcolo cutoff: ultimo giorno coperto dalla forecast API 
     forecast_cutoff = date.today() + timedelta(days=MAX_FORECAST_DAYS - 1)
 
     # Determina quali date rientrano nella forecast e quali nella climate
@@ -130,7 +130,7 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
 
     giorni: list[dict] = []
 
-    # ── Forecast (previsioni reali) ───────────────────────────────────────
+    # Forecast (previsioni reali)                                        
     if need_forecast:
         try:
             wx = requests.get(FORECAST_API, params={
@@ -153,7 +153,7 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
         except Exception as exc:
             logger.warning(f"[Meteo] Forecast fallito: {exc}")
 
-    # ── Climate (medie climatiche storiche) ───────────────────────────────
+    # Climate (medie climatiche storiche)                                
     if need_climate:
         climate_start_str = max(climate_start, start_dt).isoformat()
         try:
@@ -205,14 +205,14 @@ def search_flights(
     def _error(msg: str) -> str:
         return json.dumps({"error": True, "message": msg})
 
-    # --- Lookup aeroporti ---
+    # Lookup aeroporti
     try:
         origin_ap = Airport[origin.strip().upper()]
         dest_ap   = Airport[destination.strip().upper()]
     except KeyError as exc:
         return _error(f"Codice aeroporto non riconosciuto: {exc}. Usa codici IATA (es. FCO, LHR, JFK).")
 
-    # --- Trip type e segmenti ---
+    # Trip type e segmenti 
     is_roundtrip = bool(return_date)
     trip_type    = TripType.ROUND_TRIP if is_roundtrip else TripType.ONE_WAY
 
@@ -232,7 +232,7 @@ def search_flights(
             )
         )
 
-    # --- Builder filtri ---
+    # Builder filtri 
     stops_enum = _STOPS_MAP.get(max_stops.strip().upper(), MaxStops.NON_STOP)
     cabin_enum = _CABIN_MAP.get(cabin_class.strip().upper(), SeatType.ECONOMY)
 
@@ -246,7 +246,7 @@ def search_flights(
             sort_by=SortBy.CHEAPEST,
         )
 
-    # --- Ricerca con fallback automatico ---
+    # Ricerca con fallback automatico
     raw_results = None
 
     try:
@@ -269,7 +269,7 @@ def search_flights(
     if not raw_results:
         return FlightResults(itinerari=[]).model_dump_json()
 
-    # --- Helper: dettaglio scali (strutturato) ---
+    # Helper: dettaglio scali (strutturato) 
     def _build_layover_details(result) -> list[ScaloDetail] | None:
         """Converte i Layover di fli in lista di ScaloDetail.
         Usa result.layovers (ricco) se disponibile, fallback ai legs."""
@@ -304,7 +304,7 @@ def search_flights(
             )
         return details or None
 
-    # --- Helper: nome compagnia completo ---
+    # Helper: nome compagnia completo 
     def _airline_full_name(airline) -> str:
         """Restituisce il nome completo della compagnia dal suo Enum."""
         if airline is None:
@@ -313,7 +313,7 @@ def search_flights(
         # Airline.value contiene il nome completo
         return airline.value or AIRLINE_NAMES.get(code, code)
 
-    # --- Helper: FlightResult → FlightOption ---
+    # Helper: FlightResult → FlightOption 
     def _to_option(result) -> FlightOption:
         legs  = result.legs
         first = legs[0]
@@ -340,7 +340,7 @@ def search_flights(
             dettaglio_scali=_build_layover_details(result),
         )
 
-    # --- Mapping risultati ---
+    #  Mapping risultati 
     itinerari = []
     if not is_roundtrip:
         # One-way: list[FlightResult]
