@@ -26,7 +26,7 @@ from agno.vectordb.search import SearchType
 from agno.vectordb.distance import Distance
 from dotenv import load_dotenv
 
-from ai.prompts.security_expert_prompt import build_safety_expert_instructions
+from ai.prompts.security_expert_prompt import build_safety_expert_instructions, build_search_country_knowledge_instructions
 
 load_dotenv()
 
@@ -76,7 +76,7 @@ _knowledge_base = Knowledge(vector_db=_vector_db)
 # ---------------------------------------------------------------------------
 # TOOL - Search Country Knowledge
 # ---------------------------------------------------------------------------
-@tool(name="search_country_knowledge", show_result=True)
+@tool(name="search_country_knowledge", instructions=build_search_country_knowledge_instructions(), show_result=True)
 def search_country_knowledge(paese: str, query: str) -> str:
     """Interroga LanceDB per informazioni di sicurezza usando ricerca ibrida.
     Regole: usa SOLO query dense di parole chiave (es. 'sicurezza criminalità avvertenze',
@@ -88,7 +88,7 @@ def search_country_knowledge(paese: str, query: str) -> str:
         results = _vector_db.search(
             query=query,
             filters={"paese": paese_clean},
-            limit=3
+            limit=5
         )
     except Exception:
         return "NO_DOCS"
@@ -112,7 +112,7 @@ def create_safety_expert(model_id: str | None = None) -> Agent:
     return Agent(
         id="safety-expert",
         name=model_id or SAFETY_MODEL_ID,
-        role="Esperto di sicurezza, visti e condizioni sanitarie per i viaggiatori.",
+        role="Esperto di sicurezza, visti e condizioni sanitarie per i viaggiatori. Usa esclusivamente la sua Knowledge base per recuperare le informazioni.",
         model=Groq(id=model_id or SAFETY_MODEL_ID, api_key=GROQ_API_KEY),
         knowledge=_knowledge_base,
         search_knowledge=False,

@@ -25,9 +25,9 @@ def build_safety_expert_instructions() -> list[str]:
         "[STEPS] — esegui in ordine:\n"
         "1. Estrai il nome del paese dal messaggio ricevuto.\n"
         "2. Chiama 'search_country_knowledge' 3 volte, una per dominio:\n"
-        "   - VISTI:     query = 'visto ingresso passaporto dogana documenti permesso soggiorno'\n"
-        "   - SANITARIO: query = 'vaccini malattie ospedali sanitario salute epidemie'\n"
-        "   - SICUREZZA: query = 'criminalità sicurezza allerta pericolo avvertenze borseggi'\n"
+        "   - VISTI:     query = 'visto ingresso passaporto documenti'\n"
+        "   - SANITARIO: query = 'vaccini malattie sanitaria salute epidemie'\n"
+        "   - SICUREZZA: query = 'criminalità sicurezza allerta avvertenze'\n"
         "3. Per ogni dominio che restituisce 'NO_DOCS' scrivi 'NESSUN DATO' nella sezione.\n"
         "4. Se tutti e 3 i domini restituiscono 'NO_DOCS', il tuo output completo è:\n"
         "   NESSUN DATO IN KNOWLEDGE per [PAESE]\n"
@@ -51,7 +51,7 @@ def build_safety_expert_instructions() -> list[str]:
 
         "[NARROWING]:\n"
         "- Fonte dati: esclusivamente tool 'search_country_knowledge'. "
-        "Conoscenza interna, deduzioni e fonti esterne sono escluse.\n"
+        "- Conoscenza interna, deduzioni e fonti esterne sono vietate.\n"
         "- Citazioni: ogni dato riporta il tag [Fonte: nome_file] estratto dal risultato del tool.\n"
         "- Query: liste di keyword dense, mai domande in linguaggio naturale.\n"
         "- Output: testo plain. Markdown escluso.",
