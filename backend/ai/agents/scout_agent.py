@@ -119,7 +119,7 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
     tz = loc.get("timezone", "UTC")
     city_name = loc.get("name", city)
     # ── Calcolo cutoff: ultimo giorno coperto dalla forecast API ─────────
-    forecast_cutoff = date.today() + timedelta(days=MAX_FORECAST_DAYS)
+    forecast_cutoff = date.today() + timedelta(days=MAX_FORECAST_DAYS - 1)
 
     # Determina quali date rientrano nella forecast e quali nella climate
     forecast_end = min(end_dt, forecast_cutoff)
