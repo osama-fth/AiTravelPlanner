@@ -88,7 +88,7 @@ def search_country_knowledge(paese: str, query: str) -> str:
         results = _vector_db.search(
             query=query,
             filters={"paese": paese_clean},
-            limit=10
+            limit=3
         )
     except Exception:
         return "NO_DOCS"
