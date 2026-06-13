@@ -22,7 +22,6 @@ from agno.tools import tool
 from agno.tools.websearch import WebSearchTools
 from dotenv import load_dotenv
 
-# fli Python API — nessun subprocess
 from fli.models import (
     Airport,
     FlightSearchFilters,
@@ -42,9 +41,7 @@ from ai.prompts.scout import (
     build_search_flights_instructions,
 )
 
-# NOTA: aggiusta il path se scout_models.py si trova altrove nel tuo progetto
-# (es. ai.models.scout_models, app.models.scout_models, ecc.)
-from ai.models.scout_models import FlightOption, FlightItinerary, FlightResults, ScaloDetail
+from ai.models.scout_models import FlightOption, FlightItinerary, FlightResults, ScaloDetail, ScoutResponse
 
 load_dotenv()
 
@@ -176,7 +173,7 @@ def get_city_weather(city: str, start_date: str, end_date: str) -> str:
 
 
 # ===========================================================================
-# TOOL — Voli (fli Python API, nessun subprocess)
+# TOOL — Voli (fli Python API)
 # ===========================================================================
 @tool(name="search_flights", show_result=True, instructions=search_flights_instructions)
 def search_flights(
@@ -188,7 +185,6 @@ def search_flights(
     cabin_class: str = "ECONOMY",
 ) -> str:
     """Cerca voli reali tramite la libreria fli (Google Flights API diretta).
-    Regole fisse: sort CHEAPEST, 1 passeggero adulto.
     Parametri stops: '0'=NON_STOP, '1'=ONE_STOP, 'ANY'=qualsiasi (default 'NON_STOP').
     cabin_class: 'ECONOMY'|'PREMIUM_ECONOMY'|'BUSINESS'|'FIRST' (default 'ECONOMY').
     Output: JSON FlightResults con schema {itinerari: [FlightItinerary...]}.
@@ -226,7 +222,7 @@ def search_flights(
         )
 
     # --- Builder filtri ---
-    stops_enum = _STOPS_MAP.get(max_stops.strip().upper(), MaxStops.ANY)
+    stops_enum = _STOPS_MAP.get(max_stops.strip().upper(), MaxStops.NON_STOP)
     cabin_enum = _CABIN_MAP.get(cabin_class.strip().upper(), SeatType.ECONOMY)
 
     def _build_filters(stops_override: MaxStops | None = None) -> FlightSearchFilters:
@@ -388,6 +384,7 @@ def create_scout_agent(model_id: str | None = None) -> Agent:
             get_city_weather,
         ],
         instructions=build_scout_instructions(),
+        response_model=ScoutResponse,
         markdown=False,
         tool_choice="auto",
         tool_call_limit=30,
