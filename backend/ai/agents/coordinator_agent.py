@@ -80,7 +80,7 @@ EMAIL_HTML_TEMPLATE = """<!DOCTYPE html>
 @tool(
     name="invia_email",
     description="Invia email di riepilogo finale del viaggio al destinatario.",
-    show_result=True,
+    show_result=False,
     stop_after_tool_call=False,
     instructions=build_invia_email_instructions(),
 )
