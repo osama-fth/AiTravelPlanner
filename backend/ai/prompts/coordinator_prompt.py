@@ -158,6 +158,9 @@ def build_coordinator_instructions(today: date | None = None) -> list[str]:
             "Mostra all'utente il riepilogo completo in Markdown nella lingua_utente, "
             "poi usa il tool `invia_email`. "
             "Segui scrupolosamente le istruzioni nel decoratore del tool."
+            "VINCOLO DI SEQUENZIALITÀ: Non anticipare mai la fase successiva."
+            "Devi sempre attendere l'input dell'utente prima di passare da una fase all'altra"
+            "(ad es. non cercare gli hotel se sei ancora nella fase di voli)."
         ),
         # S — STILE                                                     
         (
