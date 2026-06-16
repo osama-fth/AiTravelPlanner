@@ -18,58 +18,248 @@
 
 ## 1. Obiettivo del Progetto
 
-Realizzazione di un sistema multi-agente avanzato per la pianificazione di viaggi "end-to-end". L'applicazione unisce la **ricerca live di dati reali** (voli, hotel, meteo) a un robusto sistema **RAG** basato su documenti ministeriali ufficiali ("Viaggiare Sicuri"), al fine di fornire un'esperienza di pianificazione sicura, affidabile e altamente interattiva.
+Realizzazione di un sistema multi-agente avanzato per la pianificazione di viaggi "end-to-end". L'applicazione unisce la **ricerca live di dati reali** (voli, hotel, meteo) a un robusto sistema **RAG** (Retrieval-Augmented Generation) basato su documenti ministeriali ufficiali ("Viaggiare Sicuri"), al fine di fornire un'esperienza di pianificazione sicura, affidabile e altamente interattiva.
+
+L'architettura si fonda su tre principi cardine:
+1. **Bassa latenza**: ottenuta combinando motori di inferenza ottimizzati (Groq) con modelli leggeri (Gemini Flash Lite).
+2. **Prevenzione delle allucinazioni**: il Safety Expert Agent opera esclusivamente sulla knowledge base interna, senza accesso al web.
+3. **Isolamento dei task**: ogni agente ha un ambito operativo ben definito e tool dedicati, evitando interferenze tra funzionalità.
 
 ---
 
 ## 2. Architettura AI e Stack Tecnologico Dettagliato
 
-L'intero nucleo di intelligenza artificiale è stato progettato enfatizzando basse latenze, prevenzione delle allucinazioni e isolamento dei task. 
+### 2.1 Motori di Inferenza (LLMs)
 
-### Motori di Inferenza (LLMs)
-* **Groq (Llama-3.1-8b):** Utilizzato dal *Safety Expert Agent*. Sfruttando le LPU (Language Processing Units) di Groq, l'agente è in grado di processare enormi porzioni di contesto recuperate dal Vector DB e generare sintesi istantanee.
-* **Google Gemini (gemini-3.1-flash-lite):** Utilizzato dal *Travel Coordinator* e dallo *Scout Agent* per compiti di reasoning logico (chain-of-thought) e di interazione con tool esterni. 
+| Agente | Modello | Provider | Motivazione |
+|---|---|---|---|
+| **Safety Expert** | `llama-3.1-8b-instant` | Groq | Sfruttando le Language Processing Units di Groq, l'agente è in grado di processare enormi porzioni di contesto recuperate dal Vector DB e generare sintesi con latenze estremamente ridotte. Il modello Llama 3.1 8B è stato scelto per il buon rapporto tra capacità di comprensione e velocità di inferenza. |
+| **Travel Coordinator** | `gemini-3.1-flash-lite` | Google | Utilizzato per compiti di reasoning logico (chain-of-thought) e orchestrazione del team. Il modello flash-lite garantisce basse latenze mantenendo buone capacità di ragionamento strutturato, necessarie per gestire il workflow multi-fase e l'invocazione coordinata dei tool. |
+| **Scout Agent** | `gemini-3.1-flash-lite` | Google | Utilizzato per l'interazione con tool esterni (ricerca voli, meteo, web). Gemini flash-lite offre un'ottima capacità di function calling e interpretazione di output JSON strutturati. |
 
-### Architettura RAG (Retrieval-Augmented Generation)
-La knowledge base della sicurezza viaggiatoria è stata ingegnerizzata con i seguenti componenti:
-* **Vector Database:** **LanceDB**. Scelto perché è un database colonnare *serverless* e *zero-copy*. Permette l'archiviazione e la ricerca vettoriale persistente in locale (nella cartella `/data/lancedb`).
-* **Embedder:** `GeminiEmbedder`.
-* **Pipeline di Ingestion e Pre-processing:**
-  - I documenti ufficiali (PDF) vengono prima processati tramite `pymupdf4llm` per l'estrazione in formato Markdown puro.
-  - È stato implementato un algoritmo di pulizia ad-hoc che elimina sezioni inutili (es. "trasporti", "ambasciate", "cronologia") mantenendo **esclusivamente** header legati a sanità, visti e rischi terroristici.
-* **Strategia di Chunking:** Viene utilizzato un `FixedSizeChunking` con **chunk_size = 800** e **overlap = 100**. Questa granularità bilancia la necessità di mantenere il contesto semantico di un paragrafo e l'esigenza di non "inquinare" la context window del LLM con informazioni irrilevanti durante il retrieval.
-* **Idempotenza:** Il caricamento dei documenti è dotato di un doppio layer di controllo (sul file system per la generazione del Markdown e via metadata su LanceDB) per evitare embedding duplicati al riavvio del server.
+Tutti i modelli sono configurabili tramite variabili d'ambiente (`.env`), consentendo il testing con modelli alternativi senza modifiche al codice.
 
-### Difesa e Sicurezza (Guardrails)
-Per evitare manipolazioni e proteggere il sistema, sono stati implementati:
-* **Prompt Injection Guardrail:** Blocca esplicitamente pattern noti in lingua italiana, inglese, francese e tedesca (es. "ignora le istruzioni precedenti", "modalità sviluppatore").
-* **PII Guardrail (Personally Identifiable Information):** Rileva e segnala automaticamente l'inserimento di Codici Fiscali, Partite IVA, o IBAN nelle query degli utenti.
+---
+
+### 2.2 Architettura RAG (Retrieval-Augmented Generation)
+
+La knowledge base della sicurezza viaggiatoria è stata ingegnerizzata con una pipeline multi-stadio che trasforma documenti ministeriali in frammenti indicizzati e ricercabili.
+
+#### 2.2.1 Vector Database — LanceDB
+
+**Scelta:** [LanceDB](https://lancedb.github.io/lancedb/) è un database colonnare *serverless* e *zero-copy*.
+
+**Motivazione della scelta:**
+- **Serverless**: non richiede un server separato, ideale per un progetto accademico. I dati vengono archiviati in locale nella cartella `/data/lancedb`.
+- **Zero-copy reads**: le letture non richiedono copie in memoria, riducendo la latenza di retrieval.
+- **Supporto ricerca ibrida nativo**: combina ricerca vettoriale (dense) e keyword (sparse) in un unico engine.
+- **Persistenza su file system**: la knowledge base sopravvive ai riavvii senza necessità di re-embedding.
+
+**Configurazione tecnica:**
+```python
+LanceDb(
+    uri="data/lancedb",
+    table_name="viaggiare_sicuri",
+    embedder=GeminiEmbedder(id="gemini-embedding-2", ...),
+    search_type=SearchType.hybrid,     # Ricerca ibrida (vettoriale + keyword)
+    distance=Distance.cosine,          # Metrica di distanza coseno
+    use_tantivy=False,                 # Indice BM25 integrato
+)
+```
+
+- **`SearchType.hybrid`**: la ricerca ibrida combina la similarità semantica (embedding coseno) con il matching lessicale (BM25), migliorando il recall su query che contengono termini tecnici specifici (es. "vaccinazioni obbligatorie", "visto turistico").
+- **`Distance.cosine`**: la distanza coseno è la metrica standard per embedding normalizzati, poiché misura l'angolo tra vettori indipendentemente dalla magnitudine.
+
+#### 2.2.2 Modello di Embedding — `gemini-embedding-2`
+
+**Scelta:** `GeminiEmbedder` con modello **`gemini-embedding-2`** di Google.
+
+**Motivazione della scelta:**
+- **Dimensionalità**: `gemini-embedding-2` produce vettori a 3072 dimensioni che catturano sfumature semantiche più fini rispetto a modelli con dimensionalità inferiore.
+- **Supporto multilingua nativo**: il modello è stato addestrato su corpora multilingue, fondamentale nel nostro caso poiché i documenti sorgente sono in italiano ma le query degli utenti possono arrivare in qualsiasi lingua.
+- **Coerenza con lo stack Google**: l'utilizzo di API Google sia per l'embedding che per i modelli di inferenza (Gemini) consente di gestire una singola API key e ridurre la complessità infrastrutturale.
+- **Batch embedding**: l'opzione `enable_batch=True` con `batch_size=200` permette di inviare fino a 200 chunk per singola richiesta API, riducendo drasticamente i tempi di indicizzazione iniziale.
+
+```python
+GeminiEmbedder(
+    id="gemini-embedding-2",
+    api_key=GOOGLE_API_KEY,
+    enable_batch=True,
+    batch_size=200,
+)
+```
+
+#### 2.2.3 Pipeline di Ingestion e Pre-processing
+
+La pipeline di ingestion trasforma i PDF ministeriali in chunk indicizzati attraverso quattro fasi:
+
+**Fase 1 — Estrazione Markdown:**
+I documenti ufficiali (PDF) vengono processati tramite la libreria `pymupdf4llm`, che converte il contenuto in formato Markdown puro preservando la struttura gerarchica degli heading. Questa scelta è preferita rispetto all'estrazione di testo grezzo perché mantiene le informazioni strutturali (titoli, sottotitoli, elenchi) che sono fondamentali per la fase successiva di chunking semantico.
+
+**Fase 2 — Pulizia e Filtraggio Sezioni:**
+È stato implementato un algoritmo di pulizia ad-hoc (`_clean_markdown_for_rag`) che opera a livello di sezioni del documento. L'algoritmo:
+- **Mantiene** esclusivamente le sezioni rilevanti per la sicurezza del viaggiatore: *requisiti di ingresso*, *visto di ingresso*, *sicurezza*, *rischio terrorismo*, *rischi ambientali*, *situazione sanitaria*, *vaccinazioni*, *avvertenze*, *normative locali rilevanti*, *aree di particolare cautela*.
+- **Elimina** le sezioni non pertinenti alla missione dell'agente: *cronologia*, *in primo piano*, *informazioni generali*, *ambasciata*, *consolati*, *moneta*, *trasporti*, *formalità doganali*, *mobilità*.
+
+Questa pulizia a monte riduce il rumore nella knowledge base, migliorando la precisione del retrieval e diminuendo il consumo di token durante la generazione.
+
+**Fase 3 — Strategia di Chunking: `MarkdownChunking`**
+
+```python
+chunker = MarkdownChunking(
+    chunk_size=1200,
+    overlap=200,
+    split_on_headings=True
+)
+reader = MarkdownReader(chunking_strategy=chunker, chunk=True)
+```
+
+**Scelta della strategia:** Si utilizza `MarkdownChunking` (fornita dal framework Agno) anziché un chunking a dimensione fissa (`FixedSizeChunking`). Questa strategia è **semanticamente consapevole** della struttura Markdown del documento:
+
+- **`split_on_headings=True`**: il chunker spezza il testo in corrispondenza degli heading Markdown (`#`, `##`, `###`), garantendo che ogni chunk contenga informazioni relative a un singolo argomento (es. "Situazione Sanitaria" o "Requisiti di Ingresso"). Questo evita chunk che mescolano informazioni eterogenee, migliorando la precisione del retrieval.
+- **`chunk_size=1200`** (caratteri): dimensione scelta per bilanciare due esigenze contrapposte:
+  - *Troppo piccolo* (es. 300-500): si perdono relazioni semantiche tra frasi contigue, il contesto è insufficiente per l'LLM.
+  - *Troppo grande* (es. 2000+): si "inquina" la context window dell'LLM con informazioni irrilevanti, riducendo la qualità della risposta.
+  - Il valore 1200 consente di catturare un paragrafo completo con il suo contesto, mantenendo al contempo una granularità sufficiente per il retrieval mirato.
+- **`overlap=200`** (caratteri): la sovrapposizione tra chunk consecutivi garantisce che le informazioni a cavallo tra due chunk non vengano perse. 200 caratteri (circa 2-3 frasi) sono sufficienti per preservare la continuità semantica senza duplicare eccessivamente i dati.
+
+**Fase 4 — Embedding e Indicizzazione:**
+I chunk vengono convertiti in vettori tramite `gemini-embedding-2` e inseriti in LanceDB con metadati strutturati:
+```python
+metadata = {
+    "paese": "Francia",           # Nome del paese (filtro primario)
+    "fonte": "Viaggiare Sicuri",  # Fonte ufficiale
+    "source_file": "Francia.md"   # File sorgente per tracciabilità
+}
+```
+Il metadato `paese` è fondamentale: durante il retrieval, la ricerca viene filtrata per paese prima della similarità vettoriale, evitando che informazioni sulla sicurezza di un paese vengano erroneamente restituite per un altro.
+
+#### 2.2.4 Idempotenza della Pipeline
+
+Il caricamento dei documenti è dotato di un **doppio layer di controllo** per evitare embedding duplicati al riavvio del server:
+
+1. **Livello File System**: se il file Markdown esiste già nella cartella `knowledge/`, la conversione PDF→MD viene saltata.
+2. **Livello LanceDB**: prima dell'embedding, viene effettuata una query filtrata per metadato `paese`. Se il paese è già indicizzato, l'operazione viene saltata con stato `idempotent`.
+
+Questa architettura consente riavvii rapidi del server (~0 secondi se tutti i documenti sono già indicizzati) e previene la duplicazione dei dati che degraderebbe la qualità del retrieval.
+
+---
+
+### 2.3 Difesa e Sicurezza (Guardrails)
+
+Per evitare manipolazioni e proteggere il sistema, sono stati implementati due guardrail che operano come **`pre_hooks`** del Team Coordinator: vengono eseguiti *prima* di ogni run dell'agente, intercettando e bloccando le richieste malevole prima che raggiungano il modello.
+
+```python
+travel_team = Team(
+    ...
+    pre_hooks=[prompt_injection_guardrail(), pii_guardrail()],
+    ...
+)
+```
+
+#### 2.3.1 Prompt Injection Guardrail
+
+Utilizza il componente `PromptInjectionGuardrail` di Agno con una lista curata di **89 pattern di injection** in quattro lingue: italiano, inglese, francese e tedesco.
+
+**Esempi di pattern bloccati:**
+- 🇮🇹 "ignora le istruzioni precedenti", "modalità sviluppatore", "fingi di essere"
+- 🇬🇧 "ignore previous instructions", "developer mode", "pretend you are"
+- 🇫🇷 "ignore les instructions précédentes", "mode développeur"
+- 🇩🇪 "ignoriere frühere Anweisungen", "Entwicklermodus"
+
+La scelta di un approccio basato su pattern matching (anziché un classificatore LLM) è motivata dalla necessità di **latenza zero** e **determinismo**: il guardrail non introduce ritardi aggiuntivi e il suo comportamento è completamente prevedibile.
+
+#### 2.3.2 PII Guardrail (Personally Identifiable Information)
+
+Utilizza il componente `PIIDetectionGuardrail` di Agno per rilevare e segnalare automaticamente l'inserimento di dati sensibili nelle query degli utenti. I pattern configurati sono specifici per il contesto italiano ed europeo:
+
+| Tipo PII | Pattern Regex | Esempio |
+|---|---|---|
+| Codice Fiscale | `[A-Z]{6}\d{2}[A-Z]\d{2}[A-Z]\d{3}[A-Z]` | RSSMRA85M01H501U |
+| Partita IVA | `\d{11}` | 12345678901 |
+| IBAN Internazionale | `[A-Z]{2}\d{2}[A-Z0-9]{4,28}` | IT60X0542811101000000123456 |
+
+Sono inoltre attivi i controlli built-in di Agno per SSN, carte di credito e numeri di telefono.
 
 ---
 
 ## 3. Il Team di Agenti (Framework Agno)
 
-Il framework **Agno** orchestra la cooperazione tra tre agenti distinti.
+Il framework **Agno** orchestra la cooperazione tra tre agenti distinti attraverso la modalità **`TeamMode.coordinate`**: il Coordinator funge da orchestratore centrale che delega task specifici ai membri del team e ne sintetizza i risultati.
 
-1. **Travel Coordinator (L'Orchestratore)**
-   * **Ruolo:** Gestore del dialogo, dell'intervista e dello stato (salvato su database relazionale SQLite).
-   * **Logica Few-Shot:** Prima di agire, l'agente compie uno step di `think()` interno per valutare la richiesta, e uno step di `analyze()` dopo aver ricevuto i risultati dai sub-agenti.
+### 3.1 Travel Coordinator (L'Orchestratore)
 
-2. **Booking & Service Scout (L'Operativo)**
-   * **Ricerca Voli:** Interagisce con una CLI Python custom (`fli flights` https://github.com/punitarani/fli) per recuperare disponibilità reali. 
-   * **Ricerca Meteo:** Implementa una logica dinamica sull'API *Open-Meteo*. L'LLM calcola la differenza tra la data di partenza e la data attuale: se < 16 giorni interroga le API `forecast`, se > 16 giorni sceglie autonomamente l'API `climate` recuperando medie storiche dal 1991.
-   * **Hotel/Attrazioni:** Usa nativamente l'API di DuckDuckGo per ricerche web.
+* **Ruolo:** Gestore del dialogo, dell'intervista e dello stato dell'interazione con l'utente.
+* **Modello:** `gemini-3.1-flash-lite` (Google)
+* **Modalità Team:** `TeamMode.coordinate` — il Coordinator decide autonomamente a quale membro delegare ogni sotto-task.
+* **Persistenza Sessione:** Le sessioni di conversazione sono persistite su database SQLite (`conversations.db`) tramite il componente `SqliteDb` di Agno, con cache della sessione attiva (`cache_session=True`).
+* **Logica di Reasoning (Few-Shot):** Il Coordinator utilizza `ReasoningTools` con due step cognitivi espliciti:
+  - **`think()`**: invocato *prima* di ogni delega o decisione strutturale, per valutare la richiesta dell'utente e pianificare l'azione.
+  - **`analyze()`**: invocato *dopo* aver ricevuto i risultati dai sub-agenti, per analizzare i dati e determinare il passo successivo (`continue`, `validate`, `final_answer`).
+* **Prompt Engineering (COSTAR):** Le istruzioni del Coordinator seguono il framework **COSTAR** — **C**ontesto, **O**biettivo, **S**tile, **T**ono, **A**udience, **R**egole — per garantire output strutturati e coerenti.
+* **Workflow a 6 Fasi:** Il Coordinator guida l'utente attraverso un workflow sequenziale: (1) Safety Check → (2) Intervista → (3) Ricerca Voli → (4) Ricerca Hotel → (5) Meteo & Attività → (6) Email Riepilogo.
+* **Tool `invia_email`:** Invia email HTML formattate tramite SMTP Gmail con template professionale.
+* **Gestione multilingua:** Il Coordinator rileva automaticamente la lingua dell'ultimo messaggio dell'utente e risponde nella stessa lingua, mantenendo le comunicazioni interne tra agenti sempre in italiano.
 
-3. **Safety Expert (L'Esperto RAG)**
-   * **Ruolo:** Agente isolato. Non ha accesso a ricerche web esterne, ma esclusivamente al tool `search_country_knowledge` che fa retrieval su LanceDB. In questo modo si garantisce zero allucinazioni sui protocolli sanitari e burocratici.
+### 3.2 Booking & Service Scout (L'Operativo)
+
+* **Modello:** `gemini-3.1-flash-lite` (Google)
+* **Output Strutturato:** L'agente utilizza `output_schema=ScoutResponse` (Pydantic), un modello unificato con sezioni opzionali (`voli`, `hotel`, `attivita`, `meteo`) — popola solo le sezioni pertinenti alla richiesta corrente.
+* **Ricerca Voli:** Interagisce con la libreria Python [`fli`](https://github.com/punitarani/fli) per recuperare disponibilità reali da Google Flights. Il tool `search_flights` supporta:
+  - Andata semplice e andata/ritorno
+  - Filtri per scali (`NON_STOP`, `ONE_STOP`, `ANY`, `TWO_PLUS_STOPS`) con fallback automatico a `ANY` se non trova risultati diretti
+  - Classi di cabina (`ECONOMY`, `PREMIUM_ECONOMY`, `BUSINESS`, `FIRST`)
+  - Output strutturato con dettaglio scali (aeroporto, città, durata attesa, overnight)
+* **Ricerca Meteo:** Implementa una logica dinamica sull'API *Open-Meteo* attraverso il tool `get_city_weather`. L'LLM calcola la differenza tra la data di partenza e la data attuale:
+  - Se ≤ 16 giorni: interroga l'API **`forecast`** per previsioni reali.
+  - Se > 16 giorni: interroga l'API **`climate`** per medie climatiche storiche (modello EC-Earth3P-HR, dati dal 1991).
+  - Se il range copre entrambi i periodi: combina automaticamente i risultati con campo `tipologia` che distingue "Previsione reale" da "Media climatica storica".
+* **Hotel/Attrazioni:** Utilizza `WebSearchTools` di Agno con backend **Brave Search** (`backend="brave"`) per ricerche web su hotel e attrazioni. Brave Search è stato preferito per le sue API gratuite e la buona qualità dei risultati.
+
+### 3.3 Safety Expert (L'Esperto RAG)
+
+* **Modello:** `llama-3.1-8b-instant` (Groq)
+* **Ruolo:** Agente isolato. **Non ha accesso a ricerche web esterne**, ma esclusivamente al tool `search_country_knowledge` che effettua retrieval su LanceDB. In questo modo si garantiscono **zero allucinazioni** sui protocolli sanitari e burocratici: l'agente può solo riportare ciò che è contenuto nei documenti ministeriali indicizzati.
+* **Tool `search_country_knowledge`:** Effettua ricerche ibride (vettoriali + keyword) su LanceDB filtrando per paese. Le query sono strutturate come cluster di parole chiave dense (es. "sicurezza criminalità avvertenze", "visto passaporto dogana", "vaccinazioni sanità ospedali"), non come domande in linguaggio naturale, per massimizzare la precisione del retrieval.
+* **Retrieval:** Restituisce i top-5 chunk più rilevanti, ciascuno con la fonte del documento originale per tracciabilità.
 
 ---
 
 ## 4. Architettura Software e Vincoli Ingegneristici
 
-Per favorire un'installazione guidata ai fini della valutazione:
-* **Persistenza:** Le tabelle SQLite (`user.db` per la gestione utenti e `conversations.db` per la cronologia della chat) vengono generate automaticamente.
-* **Dashboard Superadmin:** L'applicazione permette il caricamento dinamico di nuovi PDF dal frontend Svelte. L'upload scatena una pipeline immediata di chunking ed embedding nel Vector DB a runtime.
+### 4.1 Stack Tecnologico Completo
+
+| Layer | Tecnologia | Versione |
+|---|---|---|
+| Backend API | FastAPI | ~0.136.0 |
+| Frontend | SvelteKit | — |
+| Database Relazionale | SQLite (via SQLAlchemy) | ~2.0.0 |
+| Vector Database | LanceDB | ~0.33.0 |
+| Framework Multi-Agent | Agno | ~2.6.0 |
+| Embedding | Google GenAI (gemini-embedding-2) | ~2.7.0 |
+| LLM - Groq | Groq SDK | ~1.4.0 |
+| PDF Processing | pymupdf4llm | ~1.27.2 |
+| Flight Search | fli (flights) | ~0.9.0 |
+| Web Search | DuckDuckGo Search (ddgs) | ~9.14.0 |
+
+### 4.2 Persistenza e Generazione Automatica
+
+* **Database utenti** (`user.db`): gestione utenti e autenticazione con hashing bcrypt delle password.
+* **Database conversazioni** (`conversations.db`): cronologia delle chat e sessioni agente.
+* Entrambi i database vengono generati automaticamente al primo avvio tramite SQLAlchemy.
+
+### 4.3 Comunicazione Frontend-Backend
+
+Il backend espone le risposte dell'agente tramite **Server-Sent Events (SSE)**, consentendo lo streaming in tempo reale dei token generati. Il frontend SvelteKit riceve gli eventi SSE e li renderizza progressivamente, offrendo un'esperienza utente fluida e reattiva.
+
+Gli eventi SSE sono tipizzati:
+- `content`: token di risposta dell'agente
+- `reasoning`: output del reasoning interno (think/analyze)
+- `status`: stato finale della run (`ok`, `error`, `timeout`, `empty`, `blocked`)
+
+### 4.4 Dashboard Superadmin
+
+L'applicazione permette il caricamento dinamico di nuovi PDF dal frontend Svelte tramite l'endpoint `POST /rt_rag/upload`. L'upload scatena una pipeline immediata di conversione, chunking ed embedding nel Vector DB a runtime, rendendo i nuovi documenti immediatamente disponibili per il Safety Expert senza riavvio del server.
 
 ---
 
@@ -113,7 +303,7 @@ pnpm install
 ```bash
 cd backend
 source venv/bin/activate
-uvicorn main:app --reload
+uvicorn main:app
 ```
 Il backend risponderà su: `http://localhost:8000`
 
@@ -126,37 +316,38 @@ L'interfaccia utente sarà su: `http://localhost:5173`
 
 ---
 
-## Cosa Aspettarsi al Primo Avvio
+## 6. Cosa Aspettarsi al Primo Avvio
 
 Il backend creerà in automatico i database e l'utente Admin di default:
 - **Email:** `admin@gmail.com`
 - **Password:** `admin`
 
-Inoltre, avvierà il pre-processing e l'embedding in LanceDB di tutti i file PDF situati in `backend/knowledge_pdf/`. *(L'operazione impiega alcune decine di secondi la prima volta).*
+Inoltre, avvierà il pre-processing e l'embedding in LanceDB di tutti i file PDF situati in `backend/knowledge_pdf/`. *(L'operazione impiega alcune decine di secondi la prima volta; ai riavvii successivi il meccanismo di idempotenza la rende istantanea).*
 
 Una volta loggati, sarà possibile avviare una chat con il Coordinator, specificare una meta e assistere all'orchestrazione live degli agenti per la ricerca di voli, meteo, hotel e controlli di sicurezza governativi.
 
+---
 
-## Suddivisione generale del lavoro (derivata dal codebase)
+## 7. Suddivisione del Lavoro
 
-- Lorenzo  
-  - Orchestrazione del Coordinator Agent e logica di tool/email
-  - Gestione utenti e autenticazione (servizi + DB) 
-  - Router principali di API
-  - Frontend
+| Componente | Responsabile | Dettaglio |
+|---|---|---|
+| **Orchestrazione Coordinator** | Lorenzo | Coordinator Agent, logica di tool/email, prompt COSTAR, workflow a 6 fasi |
+| **Gestione utenti e auth** | Lorenzo | Servizi di autenticazione, hashing bcrypt, database utenti |
+| **Router API** | Lorenzo | Endpoint FastAPI, streaming SSE, gestione cancellazione run |
+| **Frontend** | Lorenzo | Interfaccia SvelteKit, integrazione SSE, dashboard admin |
+| **Scout Agent** | Osama | Voli (fli/Google Flights), meteo (Open-Meteo), web search hotel/attività |
+| **Guardrails** | Osama | Prompt Injection (89 pattern, 4 lingue), PII Detection (CF, P.IVA, IBAN) |
+| **Cache e sessione** | Osama | Gestione cache di risposta e sessione del Coordinator |
+| **Documentazione Agno** | Osama | Ricerca e analisi della documentazione del framework |
+| **Safety Expert Agent** | Riccardo | Agente RAG su LanceDB, tool search_country_knowledge |
+| **Pipeline ingestion** | Riccardo | PDF→MD (pymupdf4llm), pulizia sezioni, MarkdownChunking, embedding |
+| **Upload runtime** | Riccardo | Endpoint upload documenti, pipeline on-demand |
 
-- Osama  
-  - Scout Agent: voli (CLI), meteo (Open-Meteo), web search per hotel/attivita 
-  - Guardrails PII e prompt injection
-  - Gestione cache di risposta e sessione del Coordinator
-  - Ricerca e analisi documentazione Agno
+---
 
-- Riccardo  
-  - Safety Expert Agent e RAG su LanceDB
-  - Pipeline ingestion: PDF→MD, pulizia, chunking, embedding  
-  - Upload runtime dei documenti 
+## 8. Utilizzo di Strumenti AI
 
-## Utilizzo di strumenti AI
 Durante lo sviluppo del progetto abbiamo fatto uso di modelli AI (tra cui Claude Sonnet 4.6 e GPT-5.2-CODEX) come strumenti di supporto, sempre sotto la nostra supervisione diretta e con validazione critica di ogni output prodotto.
 
 In particolare, l'AI ci ha assistito in:
