@@ -35,9 +35,10 @@ def build_scout_instructions(today: date | None = None) -> list[str]:
             "- `web_search`: per hotel e attivita'\n"
             "\n"
             "VOLI:\n"
-            "Chiama `search_flights` e popola il campo `voli` con il JSON restituito dal tool, identico e completo. "
+            "Chiama esclusivamente il tool `search_flights` e popola il campo `voli` con il JSON restituito dal tool, identico e completo. "
             "Il tool produce gia' un JSON strutturato con: nome compagnia, codice volo, prezzo, "
             "date, scali e dettagli scali.\n"
+            "Dopo 2 tentativi falliti, vietato fare altri tentativi"
             "\n"
             "HOTEL:\n"
             "Esegui query `web_search` con '[destinazione] migliori hotel' e poi query separate per stelle "
@@ -48,7 +49,7 @@ def build_scout_instructions(today: date | None = None) -> list[str]:
             "\n"
             "ATTIVITA':\n"
             "Una sola `web_search` con query '[city] top attractions things to do'.\n"
-            "Elenca una decina di attivita' con esclusivamente: nome e breve descrizione."
+            "Elenca 5/6 di attivita' con esclusivamente: nome e breve descrizione."
         ),
         # FEW-SHOT EXAMPLES                                             
         (
@@ -72,13 +73,6 @@ def build_scout_instructions(today: date | None = None) -> list[str]:
             "- nome: Sagrada Familia, descrizione: Basilica incompiuta di Gaudi, patrimonio UNESCO\n"
             "- nome: Park Guell, descrizione: Parco pubblico con mosaici colorati e vista panoramica sulla citta'\n"
             "- nome: La Rambla, descrizione: Celebre viale pedonale dal centro al porto\n"
-            "- nome: Casa Batllo, descrizione: Capolavoro modernista di Gaudi nel Passeig de Gracia\n"
-            "- nome: Barri Gotic, descrizione: Quartiere medievale con piazze, chiese e strade strette\n"
-            "- nome: Camp Nou, descrizione: Stadio del FC Barcelona, tour e museo disponibili\n"
-            "- nome: La Boqueria, descrizione: Storico mercato coperto con prodotti freschi e tapas\n"
-            "- nome: Montjuic, descrizione: Collina con castello, giardini botanici e fontana magica\n"
-            "- nome: Casa Mila (La Pedrera), descrizione: Edificio ondulato di Gaudi con terrazza scultorea\n"
-            "- nome: Barceloneta, descrizione: Quartiere sul mare con spiaggia e ristoranti di pesce"
         ),
         # S — STYLE                                                     
         (
