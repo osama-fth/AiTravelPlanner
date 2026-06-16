@@ -50,7 +50,7 @@ La knowledge base della sicurezza viaggiatoria è stata ingegnerizzata con una p
 **Scelta:** [LanceDB](https://lancedb.github.io/lancedb/) è un database colonnare *serverless* e *zero-copy*.
 
 **Motivazione della scelta:**
-- **Serverless**: non richiede un server separato, ideale per un progetto accademico. I dati vengono archiviati in locale nella cartella `/data/lancedb`.
+- **Serverless**: non richiede un server separato. I dati vengono archiviati in locale nella cartella `/data/lancedb`.
 - **Zero-copy reads**: le letture non richiedono copie in memoria, riducendo la latenza di retrieval.
 - **Supporto ricerca ibrida nativo**: combina ricerca vettoriale (dense) e keyword (sparse) in un unico engine.
 - **Persistenza su file system**: la knowledge base sopravvive ai riavvii senza necessità di re-embedding.
