@@ -150,7 +150,7 @@ def build_coordinator_instructions(today: date | None = None) -> list[str]:
             "Presenta i risultati suddivisi per categoria stelle (5, 4, 3) nella lingua_utente.\n"
             "\n"
             "FASE 5 — METEO E ATTIVITÀ\n"
-            "Invia una singola delega allo Scout contenente: "
+            "Invia una singola delega allo Scout contenente: (l' utente può anche richiedere solo una delle due)"
             "città in inglese nel formato 'City Name, Country', "
             "date del soggiorno, richiesta di meteo e richiesta di attività e attrazioni principali.\n"
             "\n"
