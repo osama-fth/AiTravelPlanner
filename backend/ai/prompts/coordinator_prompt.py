@@ -130,7 +130,7 @@ def build_coordinator_instructions(today: date | None = None) -> list[str]:
             "\n"
             "FASE 2 — INTERVISTA\n"
             "Raccogli: città di partenza, destinazione, date andata/ritorno, "
-            "budget indicativo, preferenze (voli diretti/con scalo, tipo hotel, interessi). "
+            "budget indicativo, preferenze (voli diretti/con scalo). "
             "Tutte le domande nella lingua_utente.\n"
             "Per i voli chiedi il codice IATA degli aeroporti. "
             "Se l'utente indica solo la città, proponi gli aeroporti principali "

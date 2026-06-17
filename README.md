@@ -248,7 +248,44 @@ Il framework **Agno** orchestra la cooperazione tra tre agenti distinti attraver
 * **Database conversazioni** (`conversations.db`): cronologia delle chat e sessioni agente.
 * Entrambi i database vengono generati automaticamente al primo avvio tramite SQLAlchemy.
 
-### 4.3 Comunicazione Frontend-Backend
+### 4.3 Gestione Sessioni e Ottimizzazione dei Token
+
+#### 4.3.1 Persistenza delle Sessioni su SQLite
+
+Le sessioni di conversazione degli agenti sono persistite su **SQLite** tramite il componente `SqliteDb` di Agno, configurato nella tabella `agent_sessions` all'interno del database `conversations.db`:
+
+```python
+agno_storage = SqliteDb(session_table="agent_sessions", db_file=DB_CONVERSATIONS_PATH)
+```
+
+Questo consente di mantenere lo stato completo di ogni conversazione (cronologia dei messaggi, metadati, riassunti) tra riavvii del server, garantendo che l'utente possa riprendere una sessione esistente senza perdita di contesto. La cache della sessione è attivata (`cache_session=True`) per ridurre le letture dal database durante la stessa conversazione.
+
+#### 4.3.2 Wrapper Custom per il Session Summary — `CustomSessionSummaryManager`
+
+Agno mette a disposizione la classe `SessionSummaryManager` con il metodo `acreate_session_summary`, che genera un riassunto della conversazione invocando l'LLM. Il comportamento di default del framework prevede la creazione del riassunto **ad ogni run**, il che comporta un consumo elevato di token — soprattutto nelle conversazioni lunghe tipiche della pianificazione di viaggio, dove il numero di interazioni può essere significativo.
+
+Per ottimizzare il consumo di token, abbiamo realizzato un **wrapper custom** (`CustomSessionSummaryManager`) che controlla la frequenza di generazione del summary:
+
+**Logica di scheduling:**
+- **Run 2 e 3**: il summary viene generato nelle prime fasi della conversazione per catturare immediatamente il contesto iniziale (destinazione, date, preferenze dell'utente).
+- **Ogni `every_n_runs` (default: 8)**: per le conversazioni più lunghe, il summary viene aggiornato periodicamente senza gravare su ogni singola interazione.
+- Contestualmente al summary, viene auto-generato anche il **nome della sessione** tramite `team.aset_session_name(autogenerate=True)`, così da mostrare un titolo descrittivo nel frontend.
+
+**Impatto sul risparmio di token:** In una conversazione tipica di 20 run, il summary viene generato solo 4 volte (run 2, 3, 8, 16) anziché 20 volte, con una **riduzione dell'80%** delle chiamate LLM destinate al riassunto.
+
+#### 4.3.3 Finestra di Contesto Storico — `num_history_runs`
+
+Per evitare che la context window dell'LLM cresca indefinitamente al crescere della conversazione, il Team è configurato con:
+
+```python
+add_history_to_context=True,
+num_history_runs=15,
+add_session_summary_to_context=True,
+```
+
+Questo significa che vengono caricati nel contesto solo gli **ultimi 15 run** della conversazione, insieme al session summary generato periodicamente dal wrapper custom. In questo modo l'agente mantiene sia la memoria a lungo termine (summary) sia il dettaglio recente (ultimi 15 messaggi), senza eccedere i limiti della context window né sprecare token su messaggi molto datati.
+
+### 4.4 Comunicazione Frontend-Backend
 
 Il backend espone le risposte dell'agente tramite **Server-Sent Events (SSE)**, consentendo lo streaming in tempo reale dei token generati. Il frontend SvelteKit riceve gli eventi SSE e li renderizza progressivamente, offrendo un'esperienza utente fluida e reattiva.
 
@@ -257,7 +294,7 @@ Gli eventi SSE sono tipizzati:
 - `reasoning`: output del reasoning interno (think/analyze)
 - `status`: stato finale della run (`ok`, `error`, `timeout`, `empty`, `blocked`)
 
-### 4.4 Dashboard Superadmin
+### 4.5 Dashboard Superadmin
 
 L'applicazione permette il caricamento dinamico di nuovi PDF dal frontend Svelte tramite l'endpoint `POST /rt_rag/upload`. L'upload scatena una pipeline immediata di conversione, chunking ed embedding nel Vector DB a runtime, rendendo i nuovi documenti immediatamente disponibili per il Safety Expert senza riavvio del server.
 
@@ -286,7 +323,31 @@ venv\Scripts\Activate
 # Installare le dipendenze:
 pip install -r requirements.txt
 ```
-*Creare il file `.env` dentro la cartella `backend/` partendo da `.env.example` e inserire le chiavi API.*
+Creare il file `.env` dentro la cartella `backend/` copiando `.env.example` e compilare le seguenti variabili:
+
+```bash
+cp .env.example .env
+```
+
+| Variabile | Dove ottenerla | Obbligatoria |
+|---|---|:---:|
+| `GROQ_API_KEY` | [console.groq.com](https://console.groq.com) → *API Keys* → *Create API Key* | ✅ |
+| `GOOGLE_API_KEY` | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) → *Create API Key* | ✅ |
+| `GMAIL_ADDRESS` | Il proprio indirizzo Gmail personale (es. `tuanome@gmail.com`) | ✅ |
+| `GMAIL_APP_PASSWORD` | Generare una **App Password** Gmail (vedi sotto) | ✅ |
+
+> **Nota:** Le chiavi `GROQ_API_KEY` e `GOOGLE_API_KEY` sono necessarie rispettivamente per i modelli **Llama 3.1** (Safety Expert via Groq) e **Gemini** (Coordinator + Scout + Embedder via Google).
+
+#### Come generare la Gmail App Password
+
+Il tool `invia_email` del Coordinator invia l'email di riepilogo del viaggio tramite SMTP Gmail. Per farlo funzionare è necessario generare una **App Password** dedicata (non la password del proprio account):
+
+1. Accedere a [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) con l'account Gmail che si vuole usare.
+2. Nel campo *"Nome app"* inserire un nome a piacere (es. `AiTravelPlanner`).
+3. Cliccare **Crea** — verrà mostrata una password di 16 caratteri.
+4. Copiarla e incollarla nel `.env` come valore di `GMAIL_APP_PASSWORD`.
+
+> **Prerequisito:** L'account Gmail deve avere la **Verifica in due passaggi** attiva, altrimenti la sezione App Password non è visibile.
 
 **2. Frontend (SvelteKit)**
 ```bash
@@ -328,7 +389,26 @@ Una volta loggati, sarà possibile avviare una chat con il Coordinator, specific
 
 ---
 
-## 7. Suddivisione del Lavoro
+## 7. Troubleshooting
+
+### 7.1 Blocco DuckDuckGo Search 
+
+**Sintomo:** Le ricerche di hotel e attrazioni gestite dallo Scout Agent tramite `WebSearchTools` smettono di rispondere oppure restituiscono un errore, e l'agente non riesce a completare la fase di ricerca.
+
+**Causa:** `WebSearchTools` utilizza internamente la libreria **DuckDuckGo Search (ddgs)** per le query web. DDGS non richiede API key ma è soggetto a rate limiting lato server: dopo un numero elevato di richieste in breve tempo dallo stesso indirizzo IP, DuckDuckGo rileva il traffico come automatizzato e blocca temporaneamente le query provenienti da quell'IP.
+
+**Soluzioni:**
+
+| Soluzione | Come applicarla |
+|---|---|
+| **VPN** | Attivare una VPN e connettersi a un server con IP diverso. La richiesta arriverà a DuckDuckGo da un indirizzo IP nuovo, non soggetto al blocco. |
+| **Hotspot mobile** | Disattivare il Wi-Fi sul computer e connettersi all'hotspot del proprio smartphone. Il traffico uscirà dall'IP mobile dell'operatore telefonico, aggirando il blocco sull'IP fisso. |
+
+> **Nota:** Il blocco è temporaneo. Attendere qualche minuto e riprovare può essere sufficiente per richieste occasionali.
+
+---
+
+## 8. Suddivisione del Lavoro
 
 | Componente | Responsabile | Dettaglio |
 |---|---|---|
@@ -346,7 +426,7 @@ Una volta loggati, sarà possibile avviare una chat con il Coordinator, specific
 
 ---
 
-## 8. Utilizzo di Strumenti AI
+## 9. Utilizzo di Strumenti AI
 
 Durante lo sviluppo del progetto abbiamo fatto uso di modelli AI (tra cui Claude Sonnet 4.6 e GPT-5.2-CODEX) come strumenti di supporto, sempre sotto la nostra supervisione diretta e con validazione critica di ogni output prodotto.
 
