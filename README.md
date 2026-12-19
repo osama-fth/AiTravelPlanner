@@ -1,4 +1,4 @@
-# Relazione di Progetto: AiTravelPlanner (Agno Multi-Agent System)
+# AiTravelPlanner (Agno Multi-Agent System)
 
 ![Agno](https://img.shields.io/badge/Agno-Multi_Agent_Framework-222222?logo=robot&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
@@ -9,10 +9,7 @@
 ![Groq](https://img.shields.io/badge/Groq-LPU_Inference-f55036)
 ![Gemini](https://img.shields.io/badge/Google_Gemini-AI-4285F4)
 
-**Team di Sviluppo:**
-* Osama Foutih (Matricola: 20054809)
-* Lorenzo Bellotti (Matricola: 20054630)
-* Riccardo Negrini (Matricola: 20054675)
+**Autori:** Osama Foutih, Lorenzo Bellotti, Riccardo Negrini
 
 ---
 
